@@ -1,0 +1,473 @@
+# Technical Design
+## Mini KYC Digital Onboarding — Proof of Concept
+
+> **How** I build what [SRS.md](SRS.md) (1.0) requires. Every decision cites the requirements (RF/RNF) it serves.
+> Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
+> **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
+
+**Version:** 1.1 · **Status:** approved
+
+## 0 DOCUMENT CONTROL
+
+| Version | Date | Author | Change |
+| :--- | :--- | :--- | :--- |
+| 0.1 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Initial draft: architecture A, atomic persistence with one SP and JSON (option A), data model and UC-01 sequence |
+| 1.0 | 2026-11-28 | Adrian Ramírez | Approved: React + FastAPI kept (rationale in ADR-01/02) |
+| 1.1 | 2026-11-28 | Adrian Ramírez | Comparisons rebalanced: each alternative now states what it shares with the chosen option and what it does better; ADR-04 states Document Intelligence's verified coverage (v4.0 docs) |
+
+---
+
+## 1 SOLUTION SUMMARY
+A React SPA (customer view, operator view and FAQ assistant) consumes a FastAPI REST API. The API validates the file cheaply and deterministically (signature, size, sharpness) **before** spending an AI call. Then it asks Gemini Flash for the DNI fields with structured output and computes the score with **its own deterministic checks**, not with the "confidence" the model assigns to itself. The domain applies rules and flags and assigns the status. A single stored procedure records everything atomically in MySQL. The assistant is a minimal RAG: FAQ embeddings in memory, cosine similarity and top-k. The code is organised in feature packages, with the AI and the database behind ports so the provider can be swapped (RNF-22). Everything runs in Docker and is deployed on Railway.
+
+## 2 APPROACHES CONSIDERED
+
+| Approach | Pros | Cons | Decision |
+| :--- | :--- | :--- | :--- |
+| A — Feature packages (`onboarding`, `faq_chat`, `shared`) with layers inside; AI and DB behind `Protocol` | Feature cohesion; pure, testable domain where the rules are; swappable AI/DB through ports; proportional to 5 days | Slightly more structure than a flat CRUD; the rule "ports only where needed" is a judgement call that must be explained | ✅ Chosen: the best balance for this scope and deadline |
+| B — Global layers (`routers/`, `services/`, `models/`) | Best known by any reviewer; minimal ceremony; fastest to start | Grouped by technical type, so one use case is spread across folders; nothing in the structure keeps the SDK or the DB out of the services (ports are possible but not encouraged) | ❌ Rejected: weaker cohesion and isolation for no real time saving |
+| C — Full Hexagonal/Clean across the backend | Same domain testability and provider isolation as A, applied uniformly to every module; most consistent structure | Ports and adapters also for the read-only history and the FAQ, where nothing will be swapped: more files than logic in 5 days | ❌ Rejected: A keeps C's benefits where they matter (onboarding rules, external AI, SPs) at a lower cost |
+| D — Microservices (separate OCR service) | Strongest isolation; independent deployment, provider swaps and OCR scaling | Network latency, two deployments and distributed observability for < 10 users (SUP-03) | ❌ Rejected for now: A's ports make extracting the OCR service a later, local change |
+
+**Why A, honestly stated:** C and D share A's main technical benefits (testable domain, swappable provider). A does not win on capability; it wins on **proportionality**: it applies those benefits only at the boundaries with real risk and change (external AI, stored procedures, business rules) and keeps the rest simple, which fits a 5-day PoC. B is the only option that loses benefits, not just cost.
+
+## 3 ARCHITECTURE
+
+### 3.1 Context
+
+```mermaid
+flowchart LR
+  Customer([Customer]) -->|HTTPS| SPA[Web SPA<br/>React]
+  Operator([Operator]) -->|HTTPS| SPA
+  SPA -->|REST + JSON / multipart| API[Mini KYC API<br/>FastAPI]
+  API -->|stored procedures| DB[(MySQL 8)]
+  API -->|structured extraction<br/>chat + embeddings| Gemini[[Google Gemini API]]
+  subgraph Railway
+    SPA
+    API
+    DB
+  end
+```
+
+### 3.2 Components and layers
+
+**Backend** (feature packages; dependencies point towards the domain):
+
+```
+api/app/
+├── main.py                  # composition root: settings, DI (Depends), routers, middlewares
+├── shared/                  # config (pydantic-settings), DB pool, problem details, rate limit, logging with masked DNI
+├── onboarding/
+│   ├── router.py            # HTTP: multipart parsing, status codes. No rules (RNF-18)
+│   ├── schemas.py           # Pydantic input/output DTOs (OpenAPI contract)
+│   ├── service.py           # use cases: VerifyIdentity, ListAttempts, GetAttemptDetail
+│   ├── domain/              # PURE (no I/O): check_digit, checks, evaluation (status), models
+│   ├── ports.py             # Protocols: DocumentExtractor, FaceDetector, ImageInspector, AttemptRepository
+│   └── adapters/            # gemini_extractor, opencv_image (sharpness + face), mysql_repository
+└── faq_chat/
+    ├── router.py · schemas.py · service.py
+    ├── ports.py             # Embedder, AnswerGenerator
+    ├── retrieval.py         # in-memory index (numpy) + cosine similarity + top-k
+    └── adapters/            # gemini_embedder, gemini_generator
+```
+
+**Frontend** (by feature, inspired by FSD without its 7 layers):
+
+```
+web/src/
+├── app/            # router (React Router), QueryClientProvider, layout
+├── features/
+│   ├── onboarding/ # form, drag & drop, preview, result card with breakdown
+│   ├── operator/   # paginated table, filters, search, detail panel
+│   └── faq-chat/   # assistant widget with cited sources
+└── shared/         # HTTP client (typed fetch), API types, accessible UI components
+```
+
+| Component | Responsibility | Requirements |
+| :--- | :--- | :--- |
+| `onboarding/router` | Receive multipart, cap bytes read, map domain errors to Problem Details | RF-ONB-07–09, RES-07, RES-13 |
+| `adapters/opencv_image` | File signature, safe decoding, Laplacian variance, face detection (YuNet) | RF-ONB-08, RF-ONB-10, RF-EXT-07, RNF-12 |
+| `adapters/gemini_extractor` | Extraction with a strict schema, 15 s timeout, response validation | RF-EXT-01–06, RF-EXT-08–11 |
+| `onboarding/domain` | Checks, score, rules, flags, status and reason | RF-VER-01–17 |
+| `adapters/mysql_repository` | Call the SPs, serialise checks and flags to JSON | RF-REG-01–05, RF-OPE-08 |
+| `faq_chat` | Semantic retrieval, threshold, grounded generation, sources | RF-FAQ-01–10 |
+| `shared` | Environment config, CORS, rate limit, errors, logs | RNF-09, RNF-13–16, RNF-24 |
+| `web/features/*` | Both views and the assistant, with loading, error and result states | RF-ONB-01–06, RF-REG-07, RF-OPE-01–07/09, RNF-06–08 |
+
+### 3.3 Data structures, algorithms and patterns
+
+| Where | Kind | Choice | Why in this context | Rejected and why |
+| :--- | :--- | :--- | :--- | :--- |
+| Submission validation | Pattern | **Fail-fast ordered by cost:** size → signature → decoding → sharpness → AI | Cheap rejections spend no AI quota or latency (RNF-02 ≤ 1.5 s) | Validating everything after the AI: expensive and slow |
+| Sharpness | Algorithm | **Variance of the Laplacian** on grayscale **resized to 1000 px wide** | Deterministic, O(pixels), one line of OpenCV and the most cited baseline; resizing makes the value comparable across resolutions | Tenengrad or FFT-based metrics: comparable or better on some images, but more parameters to tune with no evidence I need them. LLM `is_blurry`: free to obtain, but not calibrated or reproducible |
+| Face | Algorithm | **OpenCV YuNet** (`FaceDetectorYN`, ~230 KB ONNX model) | Deterministic and more robust than Haar on small faces like the DNI photo | Haar cascades: faster and bundled with OpenCV (no model file to ship), but miss small or tilted faces more often. LLM field: no extra code, but self-reported |
+| Check digit | Algorithm | Weighted modulo 11 over the 8 digits, pure function | Detects reading errors (RF-VER-02). **To be validated with samples (PA-02)** | — |
+| Checks | Pattern | List of `Check` objects with `evaluate(reading) -> CheckResult` | Open/closed: adding a check does not touch the score; each one is tested alone | Chained `if`s in one long method |
+| Status | Pattern | Pure function with explicit precedence: hard rule > low score > flags > verified | RF-VER-16; truth table easy to cover with tests and mutation | State machine: there are no transitions, it is a one-off decision |
+| AI provider | Pattern | **Strategy + ports** (`DocumentExtractor`); adapter selected by environment variable in the composition root | RNF-22; tests use a fake without network | Calling the SDK from the service |
+| Recording | Pattern | **One transactional SP** with checks and flags as JSON + `JSON_TABLE` | MySQL has no table-valued parameters; atomicity in the DB and one network round trip (ADR-07) | Several SPs orchestrated by the app; JSON columns |
+| Operator list | Algorithm | **Offset** pagination (20 per page) with total | ≤ 1,000 rows (RNF-03, SUP-03); the UI asks for page numbers | Keyset: better at scale but gives no "page N of M"; cited as an evolution |
+| Flag indicator | Structure | Denormalised `flag_count` column written by the SP | The list query stays a single-table read | `EXISTS` per row: always consistent and fast enough with the PK index at this volume; I accept the denormalisation because the only writer is `sp_register_attempt`, inside the same transaction |
+| Detail | Algorithm | One SP with several result sets (attempt, checks, flags, other attempts) | Avoids N+1 and extra round trips | One query per table from the app |
+| RAG | Structure + algorithm | Normalised N×d numpy matrix; similarity = matrix-vector product; top-k = 3 | N ≈ 25: exact brute force in microseconds | ANN index or vector DB: outside the stack (MySQL only) and unnecessary |
+| RAG | Pattern | **Short-circuit:** if the top similarity < threshold, answer "I don't have that information" without calling the LLM | RF-FAQ-06 deterministic, testable and free | Letting the LLM decide whether it knows: handles borderline questions with more nuance and needs no threshold, but is not reproducible or testable. The cost of my choice is calibrating the threshold (T-26) |
+
+## 4 STACK
+Exact versions are pinned in the lockfiles (`uv.lock`, `package-lock.json`); main lines here.
+
+| Layer | Technology | Why | Rejected alternative |
+| :--- | :--- | :--- | :--- |
+| Backend | Python 3.12 · FastAPI · Pydantic v2 · pydantic-settings · uv | OpenAPI/Swagger generated from code (RES-08); strict validation; native vision ecosystem (OpenCV, numpy) and Gemini SDK (ADR-01) | .NET 8 (ADR-01) |
+| Image | OpenCV (headless) · Pillow (format detection and pixel limit only) | Deterministic sharpness and face detection in-process | External vision service |
+| AI/OCR | Google Gen AI SDK · Flash model via `GEMINI_MODEL` · embeddings via `GEMINI_EMBEDDING_MODEL` | Structured output with a schema; one provider for OCR, chat and embeddings (ADR-04) | Rekognition, Azure AI, Tesseract (ADR-04) |
+| Data access | `aiomysql` (async pool) calling only SPs · Alembic with raw SQL for migrations | Persistence is SPs (RES-04), so a thin driver is the most direct path; migrations versioned and repeatable | SQLAlchemy (ORM or Core): can also call SPs and Alembic already depends on it, but its main value (mapping and query building) is unused when every query is an SP |
+| Frontend | React 19 · Vite · strict TypeScript · Tailwind CSS · React Router · TanStack Query · react-hook-form + zod | Light SPA; caching and loading/error states solved; client-side validation (ADR-02) | Angular (ADR-02) |
+| Database | MySQL 8.4 LTS (InnoDB, utf8mb4) | Imposed choice between MySQL and SQL Server; Railway offers it managed (ADR-03) | SQL Server (ADR-03); PostgreSQL not allowed (RES-03) |
+| Tests | pytest · pytest-cov (branches) · mutmut (`onboarding/domain` only) · Testcontainers MySQL for the SPs · Vitest + Testing Library + MSW | RNF-19–21 | Playwright E2E: does not fit in 5 days |
+| Rate limit | slowapi (in memory, single instance) | RNF-15 | Redis-backed limits: required as soon as there is more than one replica; not needed with one |
+| CI/CD and deployment | GitHub Actions (lint, types, tests, coverage ≥ 90%, gitleaks, pip-audit, npm audit) · Docker + compose · Railway (3 services: `web`, `api`, MySQL) | RES-06, RES-15, RNF-11, RNF-23 | AWS/Azure: more control and closer to a bank's production setup, but more configuration time (ADR-05) |
+
+## 5 DATA MODEL
+
+### 5.1 Entity-relationship diagram (Day 2 delivery)
+
+![Data model](diagrams/data-model.png)
+
+```mermaid
+erDiagram
+  CUSTOMER ||--|{ VERIFICATION_ATTEMPT : "has"
+  VERIFICATION_ATTEMPT ||--|{ ATTEMPT_CHECK : "evaluated by"
+  VERIFICATION_ATTEMPT ||--o{ ATTEMPT_FLAG : "raises"
+
+  CUSTOMER {
+    bigint id PK
+    char dni UK "8 digits"
+    varchar full_name "150"
+    date birth_date "nullable"
+    datetime created_at "UTC, ms"
+    datetime updated_at "UTC, ms"
+  }
+  VERIFICATION_ATTEMPT {
+    bigint id PK
+    char public_id UK "UUID, exposed by the API"
+    bigint customer_id FK
+    varchar email "254"
+    varchar extracted_full_name "150"
+    char extracted_dni "8"
+    char extracted_check_digit "1, nullable"
+    date extracted_birth_date "nullable"
+    date extracted_expiry_date "nullable"
+    decimal sharpness "Laplacian variance"
+    tinyint score "0-100"
+    enum status "VERIFIED, IN_REVIEW, REJECTED"
+    varchar reason_code "40"
+    tinyint flag_count "denormalized"
+    datetime created_at "UTC, ms"
+  }
+  ATTEMPT_CHECK {
+    bigint attempt_id PK, FK
+    enum check_type PK "CHECK_DIGIT, NAME, FACE, SHARPNESS"
+    bool passed
+    tinyint points
+  }
+  ATTEMPT_FLAG {
+    bigint attempt_id PK, FK
+    enum flag_type PK "EMAIL_MISMATCH, CHECK_DIGIT_MISMATCH, DOCUMENT_EXPIRED, AGE_UNVERIFIABLE, VALIDITY_UNVERIFIABLE"
+  }
+```
+
+### 5.2 Constraints and indexes
+
+| Table | Constraint / index | Purpose |
+| :--- | :--- | :--- |
+| `customer` | `UNIQUE (dni)`; `CHECK (dni REGEXP '^[0-9]{8}$')` | One customer per DNI (RF-REG-02/03) and search by DNI |
+| `verification_attempt` | `FK customer_id → customer(id) ON DELETE RESTRICT` | Evidence is never cascade-deleted |
+| `verification_attempt` | `UNIQUE (public_id)` | The API exposes UUIDs, not enumerable sequential IDs |
+| `verification_attempt` | `CHECK (score BETWEEN 0 AND 100)`; `email` validated in the API | Integrity even if the application layer fails |
+| `verification_attempt` | `INDEX (created_at DESC, id DESC)` | List by date (RF-OPE-01, RNF-03) |
+| `verification_attempt` | `INDEX (status, created_at DESC)` | Status filter (RF-OPE-04) |
+| `verification_attempt` | `INDEX (customer_id, created_at DESC)` | Other attempts of the customer (RF-OPE-07) and previous emails (RF-VER-08) |
+| `verification_attempt` | `INDEX (email)` | Search by email (RF-OPE-05) |
+| `attempt_check`, `attempt_flag` | Composite PK `(attempt_id, type)` | No duplicates of the same type per attempt |
+
+Model decisions:
+- **Extracted data is stored in the attempt**, immutable, as evidence of each reading (RF-REG-01). `customer` keeps the "current" version of the customer.
+- **Which attempt feeds the customer data:** created with the first attempt and only overwritten by a later **Verified** attempt, because that is the reading I trust most. A bad reading never overwrites a good name.
+- **Exact search** by DNI or email (no `LIKE '%…%'`) to use the indexes. Enough for an operator looking for a specific person.
+- **Email is normalised** (trimmed and lower-cased) before validation, storage and comparison. Otherwise `Ana@x.com` and `ana@x.com` would raise a false "email mismatch" flag (RF-VER-08).
+- Timestamps in **UTC** (`DATETIME(3)`); the UI shows them in Lima time.
+- **The FAQ is not in the database:** it is a versioned JSON file in the repo (`faq_chat/data/faq.es.json`, ≥ 20 entries, RF-FAQ-02) whose embeddings are computed at startup in a single batch call. It is the SRS "FAQ entry" (2.3). If the FAQ grew or were edited from a UI, it would move to a `faq_entry` table.
+- No image table: **RF-REG-06**.
+
+### 5.3 Stored procedures
+
+| SP | Input | Output | Requirements |
+| :--- | :--- | :--- | :--- |
+| `sp_get_customer_emails` | `p_dni` | Distinct emails of the DNI's previous attempts | RF-VER-08 |
+| `sp_register_attempt` | Customer and attempt data, `p_checks JSON`, `p_flags JSON` | `OUT p_public_id`, `OUT p_created_at` | RF-REG-01–05 |
+| `sp_list_attempts` | `p_status` (nullable), `p_search` (nullable), `p_limit`, `p_offset` | Result set 1: rows; result set 2: total | RF-OPE-01–05, RF-OPE-08 |
+| `sp_get_attempt_detail` | `p_public_id` | RS1: attempt · RS2: checks · RS3: flags · RS4: other attempts of the customer | RF-OPE-06–08 |
+
+`sp_register_attempt` in pseudocode:
+
+```sql
+DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+START TRANSACTION;
+  INSERT INTO customer (dni, full_name, birth_date, ...) VALUES (...)
+    ON DUPLICATE KEY UPDATE
+      id = LAST_INSERT_ID(id),
+      full_name  = IF(p_status = 'VERIFIED', p_full_name,  full_name),
+      birth_date = IF(p_status = 'VERIFIED', p_birth_date, birth_date);
+  SET v_customer_id = LAST_INSERT_ID();
+  INSERT INTO verification_attempt (..., flag_count) VALUES (..., JSON_LENGTH(p_flags));
+  SET v_attempt_id = LAST_INSERT_ID();
+  INSERT INTO attempt_check (attempt_id, check_type, passed, points)
+    SELECT v_attempt_id, j.check_type, j.passed, j.points
+    FROM JSON_TABLE(p_checks, '$[*]' COLUMNS (
+      check_type VARCHAR(20) PATH '$.type',
+      passed     TINYINT     PATH '$.passed',   -- the app sends 0/1, not true/false
+      points     TINYINT     PATH '$.points')) AS j;
+  INSERT INTO attempt_flag (attempt_id, flag_type)
+    SELECT v_attempt_id, j.flag_type
+    FROM JSON_TABLE(p_flags, '$[*]' COLUMNS (flag_type VARCHAR(30) PATH '$')) AS j;
+COMMIT;
+```
+
+- SPs **only persist and query**: the rules live in `onboarding/domain` (RNF-18, mutation testing).
+- `RESIGNAL` propagates the error to the app, which answers a controlled Problem Details 500 (RF-REG-08).
+- Known race: two simultaneous attempts for the same DNI with different emails might not flag each other, because previous emails are read before recording. Accepted for the PoC (SUP-03) and documented. The fix would be `SELECT … FOR UPDATE` on the customer inside the same SP.
+
+### 5.4 UC-01 "Verify identity" sequence (Day 2 delivery)
+
+![UC-01 sequence](diagrams/sequence-cu01-verify-identity.png)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor C as Customer
+  participant W as Web SPA
+  participant R as API Router
+  participant S as VerifyIdentity (service)
+  participant I as ImageInspector (OpenCV)
+  participant X as DocumentExtractor (Gemini)
+  participant D as Domain (checks + rules)
+  participant P as AttemptRepository
+  participant DB as MySQL
+
+  C->>W: Enter email + drop DNI image
+  W->>W: Client-side checks (email, JPG/PNG, ≤ 5 MB) + preview
+  C->>W: Submit
+  W->>R: POST /api/v1/verifications (multipart)
+  R->>R: Rate limit · read ≤ 5 MB · validate email
+  alt invalid email / too large
+    R-->>W: 422 / 413 Problem Details (nothing stored)
+  end
+  R->>S: verify(email, bytes)
+  S->>I: inspect(bytes)
+  I->>I: Magic bytes → safe decode → Laplacian variance → face detection
+  alt not JPG/PNG
+    I-->>S: UnsupportedFormat
+    S-->>R: error
+    R-->>W: 415 Problem Details (nothing stored)
+  else sharpness < minimum
+    I-->>S: BlurryImage
+    S-->>R: error
+    R-->>W: 422 blurry-image (AI never called)
+  end
+  I-->>S: ImageReport(sharpness, face_detected)
+  S->>X: extract(bytes) [timeout 15 s]
+  X->>X: Gemini Flash, structured output → schema validation
+  alt timeout / invalid response
+    X-->>S: ExtractionUnavailable
+    S-->>R: error
+    R-->>W: 503 + Retry-After
+  else not an ID / no 8-digit DNI
+    X-->>S: DocumentNotRecognized / UnreadableNumber
+    S-->>R: error
+    R-->>W: 422 Problem Details (nothing stored)
+  end
+  X-->>S: DocumentReading(name, dni, check digit, dates)
+  S->>P: previous_emails(dni)
+  P->>DB: CALL sp_get_customer_emails
+  DB-->>P: emails
+  S->>D: evaluate(reading, image report, previous emails, today)
+  D->>D: Checks → score · business rules · flags · status + reason
+  D-->>S: Evaluation
+  S->>P: register(attempt, evaluation)
+  P->>DB: CALL sp_register_attempt(..., checks JSON, flags JSON)
+  DB->>DB: BEGIN · upsert customer · insert attempt, checks, flags · COMMIT
+  alt SQL error
+    DB-->>P: ROLLBACK + RESIGNAL
+    P-->>S: PersistenceError
+    S-->>R: error
+    R-->>W: 500 controlled Problem Details (no internals)
+  end
+  DB-->>P: public_id, created_at
+  P-->>S: saved
+  S-->>R: VerificationResult
+  R-->>W: 201 Created + result
+  W-->>C: Status, score, check breakdown, flags, extracted data
+```
+
+## 6 INTERFACES AND API
+Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openapi.json`, in English and with error examples (RNF-05).
+
+| Method | Path | Description | Authorisation | Requirements |
+| :--- | :--- | :--- | :--- | :--- |
+| POST | `/api/v1/verifications` | Multipart `email` + `document`. Validates, extracts, evaluates and records. `201` with the result | Public (rate limit 10/min/IP) | RF-ONB-07–11, RF-EXT-*, RF-VER-*, RF-REG-* |
+| GET | `/api/v1/verifications?status=&q=&page=` | Paginated list (20) with total | Public in the PoC (section 8, accepted risk) | RF-OPE-01–05, RF-OPE-09–10 |
+| GET | `/api/v1/verifications/{publicId}` | Detail + other attempts of the customer | Same | RF-OPE-06–07 |
+| POST | `/api/v1/faq/questions` | `{ "question": "..." }` → `{ answered, answer, sources[] }` | Public (20/min/IP) | RF-FAQ-03–09 |
+| GET | `/health` | Liveness + DB ping | Public | RNF-10 |
+
+**Errors:** RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The frontend maps the `code` to a Spanish message (RNF-08); the API never sends stack traces, paths or SQL (RNF-13).
+
+| Case | HTTP | `code` |
+| :--- | :--- | :--- |
+| Invalid email, missing fields, invalid filter or page | 422 | `validation_error` (with the field) |
+| File > 5 MB | 413 | `file_too_large` |
+| Not JPG/PNG by signature | 415 | `unsupported_format` |
+| Blurry image | 422 | `blurry_image` |
+| Not an identity document | 422 | `document_not_recognized` |
+| Unreadable DNI number | 422 | `unreadable_document_number` |
+| Too many requests | 429 | `rate_limited` (+ `Retry-After`) |
+| AI down, timeout or invalid response | 503 | `ai_unavailable` (+ `Retry-After`) |
+| Attempt not found | 404 | `not_found` |
+| Unexpected or persistence error | 500 | `internal_error` (generic message, correlation ID) |
+
+A domain rejection (under age, low score) is **not** an HTTP error: it is a `201` with `status: REJECTED`, because the attempt is recorded.
+
+## 7 HOW EACH RNF IS MET
+
+| RNF | Design tactic | How it is measured |
+| :--- | :--- | :--- |
+| RNF-01 (p95 ≤ 8 s) | Fail-fast; a single AI call; image resized to ≤ 1600 px before sending; DB pool | Script with 20 submissions against the deployment; p95 in the README |
+| RNF-02 (≤ 1.5 s) | Rejections happen before the AI | Timing tests + measurement on the deployment |
+| RNF-03 (≤ 500 ms) | Indexes from 5.2; `flag_count`; a single SP | Seed of 1,000 attempts and measurement |
+| RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 3; embeddings precomputed at startup | 20 questions against the deployment |
+| RNF-05 | Pydantic schemas with examples and per-endpoint error `responses` | Inspection of `/docs` |
+| RNF-06 | Mobile-first Tailwind; operator table as cards below 640 px | 360, 768 and 1440 px |
+| RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone | Lighthouse ≥ 90 on both views + keyboard walkthrough |
+| RNF-08 | `code → Spanish message` map in the frontend | Test that iterates every `code` |
+| RNF-09, RNF-13 | Typed domain exceptions → Problem Details; global handler for the unexpected | Tests with invalid input and failing AI fakes |
+| RNF-10 | `/health` with Railway's health check | Daily check |
+| RNF-11 | Environment variables; `.env.example` without values; gitleaks in CI | Green CI |
+| RNF-12 | Signature (magic bytes) + real decoding; extension and `Content-Type` ignored | Tests with a PNG renamed to JPG and a PDF renamed to PNG |
+| RNF-14 | CORS with `ALLOWED_ORIGINS` (only the `web` domain) | Preflight test |
+| RNF-15 | slowapi per IP; real IP taken from the `X-Forwarded-For` added by Railway's proxy (the last entry, set by the proxy; never the first, which the client can forge) | Test that fires 11 submissions |
+| RNF-16 | Logging filter masking the DNI (`*****678`); request bodies never logged | Inspection + filter test |
+| RNF-17 | Railway HTTPS; HSTS on `web` | Inspection |
+| RNF-18 | Routers without rules or SQL; the domain imports neither FastAPI nor the driver | Review + architecture test (import-linter) |
+| RNF-19 | pytest-cov with `--cov-branch --cov-fail-under=90` | CI |
+| RNF-20 | mutmut on `onboarding/domain` | Report in the README |
+| RNF-21 | Vitest + MSW: loading, error and result of the form | CI |
+| RNF-22 | Ports `DocumentExtractor`/`Embedder`/`AnswerGenerator`; `OCR_PROVIDER` in the composition root | Fake in tests without touching service or domain |
+| RNF-23 | `docker compose up` (MySQL + migrations + api + web) | Test on a clean machine |
+| RNF-24 | pydantic-settings: credentials, thresholds (`SCORE_REJECT=60`, `SCORE_VERIFY=85`, `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL`, `FAQ_MIN_SIMILARITY`), origins | Inspection |
+
+**Defaults to calibrate:** `SHARPNESS_MIN = 60`, `SHARPNESS_OPTIMAL = 120` (variance at 1000 px wide) and `FAQ_MIN_SIMILARITY = 0.60`. They are starting points: I tune them with the test sets (sharp and blurry images; in- and out-of-domain questions), and the chosen value and how it was obtained go to the README.
+
+## 8 SECURITY (OWASP)
+
+| Risk (OWASP Top 10 2021 / LLM Top 10) | Applies because | Mitigation |
+| :--- | :--- | :--- |
+| A01 Broken access control | The operator view has no login (out of scope, SRS 1.3) and exposes names and DNIs | **Accepted and declared risk:** sample data only (SUP-02), UUIDs instead of sequential IDs, restricted CORS. In production: OIDC + roles + audit (waiting room) |
+| A03 Injection | Filters and search | Only SPs with bound parameters; `status` as a validated enum; `q` with max length and pattern |
+| A04 Insecure design | Abuse of the AI quota | Rate limit, fail-fast before the AI, timeouts |
+| A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
+| A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
+| A09 Logging | Traceability without leaks | Structured logs with correlation ID; masked DNI; no images |
+| File upload | Malicious files and decompression bombs | Cap on bytes read; signature; pixel limit before decoding; never written to disk |
+| LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
+| LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
+| Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention |
+
+## 9 DECISIONS (ADR)
+
+### ADR-01 — Backend in Python/FastAPI
+- **Context:** RES-02 allows .NET or Python. The PoC is mostly vision + AI + validation, in 5 days.
+- **Decision:** FastAPI.
+- **Alternatives:** ASP.NET Core 8 (Minimal APIs).
+- **What both offer:** OpenAPI generated from code (FastAPI from type hints, ASP.NET Core with Swashbuckle/OpenAPI), dependency injection, async I/O and Docker images. These do **not** decide the choice.
+- **What .NET does better:** compile-time static typing, higher raw performance and alignment with the training program's stack.
+- **What decides it:** the core of this PoC is image processing and AI integration. In Python, OpenCV, numpy and the Gemini SDK are the reference implementations, with the most examples; in .NET they exist through wrappers (OpenCvSharp, Emgu CV) and a smaller ecosystem. Performance is not a constraint at < 10 users (SUP-03).
+- **Consequences:** I pay with weaker typing than C#, compensated with Pydantic and a type checker in CI. My experience with the stack lowers delivery risk, but it is a secondary criterion.
+- **Expected committee question** (the program is Angular + .NET): *"The challenge allowed both stacks, so I chose by fit to the problem: this PoC is mostly image processing and AI integration, where Python's ecosystem is first-class. The architecture (ports, domain, stored procedures) is language-agnostic, and my Java/Spring background maps almost one-to-one to ASP.NET Core, so I'm confident ramping up on .NET in the program."*
+
+### ADR-02 — Frontend in React
+- **Context:** RES-01; two views and a widget.
+- **Decision:** React + Vite + TS.
+- **Alternatives:** Angular.
+- **What both offer:** components, TypeScript, routing, reactive state, testing tools and responsive UIs.
+- **What Angular does better:** batteries included (router, forms, HTTP client and DI in one framework, with fewer libraries to choose), strong conventions that scale to large teams, and alignment with the training program.
+- **What decides it:** for two views and a widget, Angular's structure brings little that I would exploit, and React with a few focused libraries is lighter to set up. The cost is that I choose and wire those libraries myself (React Router, TanStack Query, react-hook-form + zod).
+- **Expected committee question:** *"For a two-view SPA, React plus TanStack Query was the proportional choice. The concepts carry over to Angular: components, typed services, dependency injection and reactive state (signals). The feature-based structure I used mirrors Angular's standalone feature folders."*
+
+### ADR-03 — MySQL 8.4
+- **Context:** RES-03 allows SQL Server or MySQL, with mandatory SPs.
+- **Decision:** MySQL 8.4 LTS.
+- **Alternatives:** SQL Server.
+- **What both offer:** relational design, transactions, stored procedures and JSON functions; either meets RES-03/RES-04.
+- **What SQL Server does better:** table-valued parameters (they would make ADR-07 simpler), richer T-SQL and tooling, and a natural fit with .NET and Azure.
+- **What decides it:** the deployment target. Railway offers MySQL as a managed service on the project's private network; SQL Server would have to run as a self-managed container. Locally, the MySQL image is also lighter for the compose. I pay with the JSON workaround of ADR-07.
+
+### ADR-04 — Gemini Flash with structured output
+- **Context:** RES-05; I need specific fields from the Peruvian DNI, plus answers and embeddings for the FAQ.
+- **Decision:** Gemini Flash with a response schema; the model ID in an environment variable.
+- **Alternatives and what each does better:**
+  - **AWS Rekognition `DetectText`:** classic OCR that does not invent text and returns a confidence per word. But it returns loose lines, so I would need fragile positional rules to know which line is the name.
+  - **Azure AI Document Intelligence (`prebuilt-idDocument`, v4.0):** the strongest alternative for extraction. It is a model built for ID documents, returns named fields with a confidence for each, and since v4.0 covers identity cards from all regions, South America included. But the documentation does not list the Peruvian DNI by name (it falls under the generic "Other" row), so its accuracy on our formats would have to be measured. It also does not cover chat or embeddings, so I would need a second provider and a second cloud account.
+  - **Tesseract (local):** free, and the image **never leaves the server**, which is the strongest privacy option. But it has no field semantics and is weaker on phone photos.
+- **What decides it:** Gemini returns the named fields directly as validatable JSON, and the same provider covers chat and embeddings for the FAQ. Document Intelligence would win on per-field confidence and on being a model trained for this exact task; I give that up for a single provider and a single integration in a 5-day plan.
+- **Consequences and accepted risks:** a generative model can **hallucinate** a plausible value, which classic OCR does not do. I mitigate it with the deterministic checks (check digit, name format, face, sharpness) and the operator review; the LLM never decides the status (ADR-08). I also accept the dependency on an external service and free-tier privacy (section 8). The `DocumentExtractor` port allows swapping it, for example to Tesseract or Document Intelligence if privacy or cost required it.
+
+### ADR-05 — Railway
+- **Context:** RES-06; public URL on Day 5.
+- **Decision:** Railway with 3 services from the same repo.
+- **Alternatives:** AWS (App Runner + RDS), Azure (Container Apps + Azure Database for MySQL).
+- **What they do better:** finer control over networking, IAM and scaling, and a setup much closer to what a bank runs in production.
+- **What decides it:** Railway is the challenge's recommended option and includes HTTPS, variables and a private network with almost no configuration, which matters with a 5-day deadline. I pay with less control and the trial tier (check credit limits before Day 5). The Docker images make moving to AWS or Azure a deployment change, not a code change.
+
+### ADR-06 — Feature architecture with ports where there is a real reason
+See section 2 (approach A). For the defense: "ports only for what changes or is external (AI, DB); the rest, simple layers".
+
+### ADR-07 — Atomic recording with one SP and JSON
+- **Context:** RF-REG-04/05 require recording customer + attempt + N checks + M flags atomically and through an SP. MySQL has no table-valued parameters.
+- **Decision:** `sp_register_attempt` receives checks and flags as JSON, unpacks them with `JSON_TABLE` and does everything inside a transaction with an `EXIT HANDLER` (ROLLBACK + RESIGNAL).
+- **Alternatives:**
+  - **B) The app opens the transaction and calls several small SPs.** Better: simpler SQL, and each SP is easy to read and test. Worse: atomicity depends on the application code and there are more round trips.
+  - **C) JSON columns in the attempt.** Better: the simplest schema and a single insert. Worse: it loses the relational design scored by the rubric and makes filtering by flag harder.
+- **Consequences:** atomicity guaranteed by the DB and a single call. The cost is slightly more complex SQL, covered by a Testcontainers integration test (rollback included).
+
+### ADR-08 — Deterministic confidence instead of the LLM's
+- **Context:** the `confidence_score` an LLM assigns to itself is neither calibrated nor reproducible.
+- **Decision:** the score comes from my own checks (check digit, name, face, sharpness) with fixed weights (RF-VER-01).
+- **Alternative:** use the model's self-reported confidence. Better: no extra code, and it can reflect visual doubts that my checks do not see.
+- **Consequences:** explainable to an operator and a regulator, reproducible, and testable with mutation. Limits I accept: the checks do not prove each field is correct (a wrong but plausible name passes the name check), and the weights are expert-set, not learned from data. It does not measure identity, only reading quality (stated as such in the UI and in the defense).
+
+### ADR-09 — RAG with in-memory embeddings
+- **Context:** bonus; FAQ of 20–30 entries; MySQL is the only database in the stack.
+- **Decision:** embeddings computed at startup, numpy matrix, cosine, top-k = 3, threshold with short-circuit.
+- **Alternatives:** putting the whole FAQ in the prompt (works with 25 entries, but it is not RAG and does not scale); vector DB (outside the stack).
+- **Consequences:** grounded answers with cited sources and a deterministic "I don't know". Trade-off stated in the defense: at this size the prompt would be enough; RAG is justified by traceability and growth.
+
+### ADR-10 — Do not store the DNI image
+Decided in the SRS (1.3, RF-REG-06). The image is processed in memory and never written to disk or logs.
+
+## 10 EXCEPTIONS TO MY BASELINE
+
+| Baseline | Exception | Justification |
+| :--- | :--- | :--- |
+| Java/Spring Boot | Python/FastAPI | RES-02: Java is not allowed |
+| PostgreSQL by default | MySQL 8.4 | RES-03 |
+| Mutation testing | Only on `onboarding/domain` | That is where the rules are; applying it to adapters and routers does not pay off in 5 days |
+| Tests | No E2E | Deadline; covered by API and SP integration tests |
+| ≥ 90% branch coverage | Kept on the backend; the frontend has ≥ 3 state tests (RNF-21), no global threshold | Proportionality: the risk is in the backend |
+
+## 11 LEFT TO THE IMPLEMENTER
+- Internal class and function names, as long as they respect the ports in 3.2.
+- Exact prompt wording (all of them go to `PROMPTS.md`, RES-12).
+- Visual design within the delivered mockup: colours, typography and components.
+- Icon and toast libraries.
+- Log format (JSON or text), as long as the DNI is masked.
+- How test data is generated (seed of 1,000 attempts for RNF-03).
