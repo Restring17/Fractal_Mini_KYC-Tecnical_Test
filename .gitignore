@@ -221,3 +221,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Frontend (Node / Vite) ---
+node_modules/
+dist/
+*.local
+npm-debug.log*
+.vite/
+coverage-web/
+
+# --- Local secrets and editors ---
+.env.*
+!.env.example
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# --- Mutation testing ---
+mutants/
+.mutmut-cache
