@@ -1,0 +1,29 @@
+name: Task
+description: A planned task from docs/task-plan.md
+title: "T-XX "
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What this task delivers and why.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: SRS IDs covered (e.g. RF-ONB-07, RNF-12).
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      description: Blocking issues (e.g. #12).
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] 
+    validations:
+      required: true
