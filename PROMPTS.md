@@ -70,7 +70,7 @@ Conclusions:
 - **I chose `gemini-3.5-flash-lite` with prompt v0.2.** It is as accurate as `gemini-3.5-flash` on these samples, it returns `null` on an unreadable image, it answers in 1–2 s (well inside the 15 s timeout of RF-EXT-10; `gemini-3.5-flash` once took 17 s), and its free quota is the largest. With 20 requests a day, the larger models would not cover calibration (T-26), the measurements (T-28) and the demo.
 - **Rate limits are the real constraint.** 15 requests per minute is a budget for the **whole application**, while RNF-15 limits each IP to 10 submissions per minute. Gemini answers `429` when the budget runs out, and the adapter must turn that into the controlled "service unavailable, try again" response (RF-EXT-10/11). Measurements in T-28 must be paced below 15 per minute. If the FAQ generator uses the same model, it shares the budget; embeddings have their own quota.
 - The number invented with prompt v0.1 **fails the check digit** (`10714015` → 3, not 4), so the deterministic checks would have caught it anyway (ADR-08). The sharpness check also runs before the AI.
-- **PA-02:** both electronic versions show the check digit after the hyphen, and the model reads it. The blue DNI is still pending an official specimen.
+- **PA-02:** both electronic versions show the check digit after the hyphen, and the model reads it. The blue DNI shows it in the same place (top right, `DNI XXXXXXXX - d`); I confirmed this myself, and no image of a real card is stored.
 - The model list is not enough to confirm a model ID: `gemini-2.5-flash` was listed but rejected. The adapter must surface that error clearly (RF-EXT-11).
 
 ### 1.2 FAQ assistant — pending (T-2x)

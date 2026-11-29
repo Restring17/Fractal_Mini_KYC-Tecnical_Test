@@ -16,7 +16,7 @@
 | 0.1 | 2026-11-27 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Initial draft from the Day 0 brainstorming |
 | 0.2 | 2026-11-28 | Adrian Ramírez | PA-01 resolved: user interface in Spanish |
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved (PA-02 and PA-03 still open) |
-| 1.1 | 2026-11-28 | Adrian Ramírez | Spike T-04: PA-02 answered for the electronic DNI; RF-VER-02 states that the check digit algorithm is not official |
+| 1.1 | 2026-11-28 | Adrian Ramírez | Spike T-04: PA-02 answered for both formats; RF-VER-02 states that the check digit algorithm is not official |
 
 ---
 
@@ -316,7 +316,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 | ID | Question | Affects | Status |
 | :--- | :--- | :--- | :--- |
 | **PA-01** | UI language: Spanish (Peruvian customers, like the mockup) or English (the committee)? | RF-ONB, RF-OPE, RF-FAQ, FAQ base | **Resolved (2026-11-28):** UI and FAQ base in Spanish, because the users are Peruvian customers and the mockup is in Spanish. Code, API, README, Swagger and these documents in English (RES-09). |
-| **PA-02** | Do both DNI formats (blue and electronic) show the check digit on the front? To be checked with sample documents. | SUP-01, RF-VER-02 | **Partly answered (spike T-04, 2026-11-28):** both electronic versions (DNIe 2.0 and 3.0) show it after the hyphen, next to "CUI", and Gemini reads it. The blue DNI is still pending: I have no official specimen, and my synthetic sample does not prove the real layout. |
+| **PA-02** | Do both DNI formats (blue and electronic) show the check digit on the front? To be checked with sample documents. | SUP-01, RF-VER-02 | **Answered (2026-11-28):** yes. Both electronic versions (DNIe 2.0 and 3.0) show it after the hyphen, next to "CUI", and Gemini reads it (spike T-04). The blue DNI shows it in the same place, top right, as `DNI XXXXXXXX - d`. I confirmed the layout myself; no image of a real card is stored. |
 | **PA-03** | What is the exact retention period for KYC evidence under SBS regulation (Res. 2660-2015)? For the defense only. | 1.3 | Open |
 | **PA-04** | Are these documents translated into English when copied to the repository? | RES-09 | **Resolved (2026-11-28):** yes, everything in the repository is in English. |
 
