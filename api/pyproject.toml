@@ -21,6 +21,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "testcontainers[mysql]>=4.15.0",
 ]
 
 [tool.uv]
@@ -49,6 +50,7 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["integration: needs Docker (Testcontainers MySQL 8.4)"]
 addopts = "--strict-markers --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]

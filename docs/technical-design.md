@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.3 · **Status:** approved
+**Version:** 1.4 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -16,6 +16,7 @@
 | 1.1 | 2026-11-28 | Adrian Ramírez | Comparisons rebalanced: each alternative now states what it shares with the chosen option and what it does better; ADR-04 states Document Intelligence's verified coverage (v4.0 docs) |
 | 1.2 | 2026-11-28 | Adrian Ramírez | Spike T-04: model ID confirmed in ADR-04; check digit decision in ADR-11 |
 | 1.3 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Peer review: sharpness measured on the central region (a sharp, textured background could pass a blurry DNI); LLM01 hardened with an output token cap, schema patterns, an image-text-is-data instruction, no email in the prompt and an adversarial test |
+| 1.4 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-12: the `sp_register_attempt` handler also catches `SQLWARNING` (strict-mode truncations keep a warning SQLSTATE and skipped the rollback); strict `sql_mode` when creating routines; check points are the points awarded |
 
 ---
 
@@ -213,7 +214,12 @@ Model decisions:
 `sp_register_attempt` in pseudocode:
 
 ```sql
-DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLWARNING BEGIN
+  GET DIAGNOSTICS CONDITION 1 v_state = RETURNED_SQLSTATE, ...;
+  ROLLBACK;
+  IF LEFT(v_state, 2) = '01' THEN SIGNAL SQLSTATE '45000' SET ...; END IF;  -- warning class → error
+  RESIGNAL;
+END;
 START TRANSACTION;
   INSERT INTO customer (dni, full_name, birth_date, ...) VALUES (...)
     ON DUPLICATE KEY UPDATE
@@ -237,6 +243,8 @@ COMMIT;
 
 - SPs **only persist and query**: the rules live in `onboarding/domain` (RNF-18, mutation testing).
 - `RESIGNAL` propagates the error to the app, which answers a controlled Problem Details 500 (RF-REG-08).
+- The handler also catches `SQLWARNING`. In strict mode, "Data truncated" (1265, for example an unknown enum value) is raised as an error but keeps SQLSTATE `01000`, a warning class that `SQLEXCEPTION` does not catch: the error would reach the app without a rollback, the transaction would stay open, and the next `START TRANSACTION` would commit it. The integration tests found it (T-12). The migration also sets a strict `sql_mode` before creating the procedures, because a routine keeps the mode it was created with.
+- `p_checks` points are the points awarded (0 when the check failed; a table constraint enforces it). The maximum per check comes from the domain.
 - Known race: two simultaneous attempts for the same DNI with different emails might not flag each other, because previous emails are read before recording. Accepted for the PoC (SUP-03) and documented. The fix would be `SELECT … FOR UPDATE` on the customer inside the same SP.
 
 ### 5.4 UC-01 "Verify identity" sequence (Day 2 delivery)

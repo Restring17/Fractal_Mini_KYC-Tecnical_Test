@@ -43,7 +43,7 @@ to `develop` and `main`:
 | Job | Checks |
 | :--- | :--- |
 | Secret scan | gitleaks over the full Git history (RNF-11) |
-| API | ruff (lint and format), pyright strict, import-linter contracts, pytest with branch coverage ≥ 90% (RNF-19), pip-audit |
+| API | ruff (lint and format), pyright strict, import-linter contracts, pytest with branch coverage ≥ 90% (RNF-19), including MySQL 8.4 integration tests with Testcontainers, pip-audit |
 | Web | ESLint, `tsc -b`, Vitest with coverage, production build, npm audit (moderate and above) |
 | Docker | Builds the `api` and `web` images (no push) |
 
