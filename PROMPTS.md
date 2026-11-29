@@ -81,7 +81,235 @@ Assistants: Claude Code (Opus 5.5) in the terminal, and Gemini and an AI search 
 
 ### Phase 0 — Planning (T-01 to T-03)
 
-To be added in T-10.
+The planning phase produced the SRS, the technical design, the task plan and the Day 2 diagrams. The first Claude Code session of Day 0, where I explained the context of the selection process, is no longer in my local history; what it produced is the starting point of the SRS. Every other planning prompt is below.
+
+#### Stack options with Gemini (before the SRS)
+
+**Purpose:** get a first view of the stack options, with pros and cons for each layer.
+
+To Gemini, with the challenge PDF attached:
+
+```text
+Analiza un poco, voy a preparar un SRS pero antes, que opinas asi de buenas a primeras, que tecnologias deberia usar? a diferencia de otros proyectos, esto tengo que sustentar el por qué elegí cada tecnologia del stack para realizar el proyecto. Tengo que ver la mejor opcion. Explicame las opciones que tengo, pros y contras de cada una y cual tu estimas que seria la mejor descision
+```
+
+```text
+Bien, me gusta pero como es una entrevista de trabajo, no quiero que solo te bases en lo que ya sé, osea que tu recomendacion o punto de vista sea porque ya lo he trabajado antes y estoy comodo con eso. Quiero que las descisiones se tomen porque son las mejores para ese caso. No estoy diciendo que este mal lo que me mandaste. Sino que por si hubieras tomado la descision de recomendar tomando como prioridad lo que ya se hacer rapido, esto sirva para entender siempre que es lo mejor objetivamente. Porque tengo que defender esto
+```
+
+**Outcome:** Gemini proposed React + Vite + TypeScript, FastAPI, MySQL with stored procedures, Gemini Flash with structured output and Railway, and then re-argued it layer by layer without relying on my experience. I took it as a candidate, not a decision. Claude reviewed it critically before the SRS, and several arguments did not hold (see section 3): "SQL Server needs 2 GB of RAM" falls apart against Azure SQL, so the real reason is Railway's one-click managed MySQL (ADR-03); the LLM's self-reported confidence and an `is_blurry` field were replaced by deterministic checks (ADR-08); and putting the whole FAQ in the system prompt is not RAG (ADR-09).
+
+#### Understanding RAG with Gemini
+
+**Purpose:** understand what RAG would add to a single-screen PoC and whether it is overengineering.
+
+To Gemini, by voice while driving. The prompts are the voice transcription, unedited: "Cloud" is Claude, "Ragen" is RAG, "ley 2973" is Law 29733 and "películas" is "políticas".
+
+```text
+Tú tienes conocimiento del caso Fractal, ¿no? Del proyecto que tengo que hacer para mi entrevista. La cosa es, a mí me están pidiendo un RAG, pero es solo una pantalla en donde tiene que escanear un DNI, este un modelo que lo ideal es Gemini Flash Flash. Claro que según lo estuve conversando con Cloud, eh lo ideal no sería una versión, o sea, en producción no puedo presentar que voy a escanearlo con un DNI porque sabemos de que Gemini Flash al ser una capa gratuita se lleva información para este entrenar a sus modelos, ¿no? O sea, al final se lleva información. Entonces, lo ideal sería eh decir que en producción se utilizaría una versión mucho más eh tier de pago, ¿no? O Vertex AI para cumplir con la ley de protección, ¿no? De que no Ah, bueno, Cloud comentó que es ley 2973, imagino que eso es una ley de protección de datos.
+```
+
+```text
+Para ese proyecto me están pidiendo RAG. O sea, tú has dicho de que el RAG es para múltiples archivos, pero ¿por qué funcionaría el RAG en este proyecto de una sola pantalla? Sé que lo has leído, no sé si tienes la información ahí de exactamente el proyecto, pero eh realmente es O sea, ¿por qué me lo me piden el RAG? Pero el RAG es necesario, o sea, ¿no es sobreingeniería? ¿O o sí?
+```
+
+```text
+¿Qué me permitiría el Ragen, por ejemplo, si lo implemento aquí? O sea, ¿qué me va a permitir? Porque velocidad, o sea, entiendo que velocidad, pero ya va a ser rápido, ¿no? Eh eh interpretando las fotos difuminadas como, o sea, los datos de las fotos difuminadas, ¿va a ser más rápida la detección de las fotos o algo así? ¿O en qué aporta el Ragen en este caso?
+```
+
+```text
+deja que entienda. Entonces, básicamente eh va a leer, por ejemplo, eh va a leer la imagen, va a buscar la la la información del DNI, lo va a escanear, va a sacar la información y lo que va a pasar a continuación es que eh básicamente eh va a agarrar, va a examinarlo y va a verificar en la base de datos del sistema mediante RAG, ¿no? Eh, va a examinar rápidamente con toda la lista de la base de datos de usuarios y ver si eh, por ejemplo, no pasa una está en una lista negra, incumple políticas o tiene un historial o algo así o para relacionarlo con toda la información que tenga relacionada este usuario, no sé, en la empresa o algo así, en el banco quizás o su historial, algo. ¿Lo estoy entendiendo bien?
+```
+
+```text
+A ver, entonces realmente con una consulta SQL se encuentra. Por ejemplo, si yo quisiese buscar un número de DNI exacto de una lista de usuarios, lo busco con una SQL, es cierto, pero el RAG me permite relacionarlo no solo con una búsqueda de SQL, sino que sería fácilmente, sino relacionarlo con múltiples documentos que estén a nombre de este usuario. Es como encontrar los relacionados. Es como que yo busco este en Steam juegos de terror y me salen un montón de juegos de terror relacionados y cosas que a veces no pueden ser mejores de terror, pero están relacionadas. ¿Estoy entendiendo bien? Por ejemplo, yo busco mi nombre y no solo me va a aparecer mi DNI, o sea, también como si fuese una búsqueda SQL, sino que también me va a aparecer este mi partida de nacimiento, mi mi este mi alta de trabajo o o si tengo seguro, no sé, mis diferentes certificados o documentos que acrediten un poco mi persona, ¿algo así?
+```
+
+```text
+Es como tener, por así decirlo, un modelo automático. Es como que el modelo yo te pusiese a ti como modelo, oye, vas a hacer esto cuando sea esto, ¿no? Es algo así como si funciona machine learning o así como las predicciones. Yo te doy, por ejemplo, ya se extrae lo que me dijiste, ¿no? Del DNI. Se extrae mi edad, mi ubicación, mi estado civil, porque eso se se hizo extrayendo los campos del DNI, verificando si el DNI ya existe en la base de datos, eso se hace con la comprobación, ¿no? Este directa y luego este empieza la parte RAG, que básicamente con los datos que le he extraído empieza a verificar, por ejemplo, ah mira, el usuario tal, este ya recibo los datos de, por ejemplo, míos, ¿no? Ya yo tengo 23. Ah mira, entonces vamos a verificarlo si cumple con nuestras políticas. Empieza y empieza a revisar, ya cumple con las películas tal tal, sí, tal tal, sí, tal tal, sí. O sea, es básicamente como si recibiese el contexto de mi información y la empieza a revisar. Imagino que tiene que que el modelo tendría así, por así decirlo, un un prompt este implementado para saber qué hacer y cómo comportarse, algo así. Pero entiendo de que el RAG como que divide el el documento de las políticas que son PDF los pone en vectores, como si fuese un un mapa de vectores para poder identificar y ser más rápido para moverse en las comparaciones.
+```
+
+**Outcome:** I understood the pipeline (chunks → embeddings → top-k retrieval → prompt with context) and the difference between exact search (SQL) and semantic search. I did not keep Gemini's direction: it turned the RAG into a KYC compliance verdict over internal policies, which the challenge does not ask for and which would be an explainability and regulatory risk (section 3). Its storage options (pgvector, MongoDB, Chroma) do not fit the allowed stack. The bonus became an onboarding FAQ assistant with in-memory embeddings and cited sources (ADR-09).
+
+#### Requirements and SRS
+
+**Purpose:** turn the challenge into requirements: scope, verification rules, data handling and use cases.
+
+To Claude Code:
+
+```text
+lea 90 Agentes/Traspasos/2026-11-27 Proyecto Fractal.md.
+```
+
+```text
+@"/home/restring/Descargas/reto_t_cnico_onboarding_digital_mini_kyc.md"
+Aqui  esta la info de caso a resolver, tengo 5 dias
+```
+
+```text
+Hoy dia 0 de planificacion. Empezamos planificando, El stack elegido lo estuve conversando con gemini en el auto igual seguire discutiendo contigo cuales son las mejores opciones para ir armando el SRS del proyecto. Examina la conversacion en el vault inicio
+```
+
+```text
+Antes, tuve otra conversacion con gemini para entender el RAG, por si te sirve algo el contexto y lo que he entendido al respecto
+esta en  /home/restring/Documentos/Obsidian/RestringVault/00 Inicio/Conversacion  Gemini para entender RAG.md
+```
+
+```text
+Máximo con bonus
+```
+
+```text
+La B esta bien, al no estar en la rubrica para el PoC creo que el login no es necesario para esto teniendo en cuenta tambien que apartir de mañana empieza el dia 2 y son 5 dias. Algo  mas que queria acotar. Las pruebas las piden unitarias y unas cuantas creo que lei 2, ahi me corriges. Pero tu sabes como trabajo mis no negociables y mis pruebas para los proyectos. Crees que es sobreingenieria ahora mismo? o puede darme mas sustento para presentar la idea y captar atencion?
+```
+
+```text
+Guardarla es trabajo extra pero creo que en la vida real estas fotos no se guardan y solo se guardan los datos en plataformas como reniec bancos y demas o estoy mal?
+```
+
+```text
+Permitir varios intentos, con la marca si cambia el correo
+```
+
+```text
+Suena bien la A perro explicame bien esta arquitectura. No es capas tal cual, cada carpeta que veo es relacionada a lo que hacen como el onborading que es la parte logica del api, faq_chat la parte del chatbot con RAG y shared donde estan  configs, manejo de errores, seguridad e iniciadores de IA. Tambien mencionas lo de cambiar Gemini, entiendo que te refieres que esta arquitectura permite modular el modelo y cambiarlo como mencionamos en produccion cuando se escaneen DNI Reales como tal
+```
+
+```text
+Humm la confianza se calcularia si es posible identificar el rostro, el numero dni, digito ident, y nombre y  dependiendo que se haya identiicado se va calcculando la confianza, luego si se logra un 100% podria pasar a verificado, si hay problemas o casos como la marca esa de dierentes correos u otra entra en en revision y si no pasa del 70% pasa a rechazado? O que propones tu?
+```
+
+```text
+Hay algo que pregunte en la web
+
+entiendo que es calculado pero sabiendo el cálculo no es facilmente realizar fraude?
+
+[Pasted answer from a browser AI search: the check digit only catches typing errors and does not authenticate the holder; real identity checks in Peru rely on the issue and expiry dates, biometrics against RENIEC and the DNIe chip.]
+
+Preguntando por digito identificador. Esta da vision de que se podria considerar el chip o  la caducidad? porque es facilmente fraude. O es sobreingenieria de nuevo?
+```
+
+```text
+Confirmo las tres capas, pasemos al SRS. Tambien creo que podemos evaluar las historias de  usuario para pensar en los casos de uso o aun no?
+```
+
+```text
+UI en español
+```
+
+```text
+Apruebo pero seguiremos en otra sesion. Puedes cerrar esta
+```
+
+**Outcome:** the SRS was approved as version 1.0. Decisions from these prompts:
+
+- **Scope:** a customer view and an operator view, without login (the rubric does not score it).
+- **Tests:** the challenge asks for at least two. I keep my baseline, applied in proportion: TDD in the domain with 90% branch coverage, mutation testing only on the rules module, one integration test for the stored procedure and the front-end tests the rubric asks for.
+- **Data:** the PoC does not store the DNI image. Claude corrected one part of my reasoning: a real bank does keep evidence of the identification (SBS anti-money-laundering rules). It is left out on purpose and documented as a production concern.
+- **Attempts:** retries are allowed, and the same DNI with another email is flagged for review.
+- **Architecture:** packages by feature with layers inside, and ports only where there is a real reason (ADR-06).
+- **Verification:** my first idea ("100% → verified, under 70% → rejected") became three layers: a deterministic reading score, hard business rules and flags that force a review (ADR-08).
+- **Check digit:** it only catches reading errors and is not an anti-fraud control. The chip, biometrics and liveness checks are future work, not PoC scope.
+- **Language:** the UI is in Spanish; the repository is in English.
+
+#### Technical design
+
+**Purpose:** design the architecture, the data model and the Day 2 diagrams.
+
+To Claude Code (three prompts in this session were about organising my personal notes and are out of scope):
+
+```text
+lee 90 Agentes/Traspasos/2026-11-27 Proyecto Fractal.md y sigamos con el Diseño técnico
+```
+
+```text
+Antes de decidir eso. Te cuento y doy contexto, el dia 26 tuve  mi entrevista con la de HR donde me hizo elegir el nivel sin embargo no me dieron el archivo pdf con la informacion hasta el 27. Que dia es el dia 1?
+
+[Pasted the selection email from Fractal: the program name, the four challenge levels, the delivery rules (English, public repository, public URL, prompts included) and the Google Form for deliverables. Names, email addresses and the form link are left out because they are personal or private data.]
+```
+
+```text
+Sigo me parece, ya planteamos el plan de esta manera y dan la posibilidad de trabajar asi. Tampoco es libre libre, porque si fuera asi hubiera elegido java y postgre como siempre
+```
+
+```text
+Apruebo todas
+```
+
+```text
+Ya instalé mmdc globalmente y mermaid-cli
+```
+
+**Outcome:** the calendar follows section 7 of the challenge: the deadlines count from the assignment day, so Day 0 is 27 November and Day 5 is 2 December. I kept React + FastAPI even though the program is Angular + .NET: the challenge allows both, and the answer to "why not Angular/.NET?" is prepared in ADR-01 and ADR-02. I approved the seven open design proposals (face detection with YuNet, the FAQ in JSON, Alembic with raw SQL, initial thresholds to calibrate, the rate-limit IP, import-linter, and customer data updated only by verified attempts). Claude generated the ER and UC-01 sequence diagrams with Mermaid CLI.
+
+#### Task plan, repository and planning documents
+
+**Purpose:** plan the tasks, create the repository and move the planning documents into it.
+
+To Claude Code:
+
+```text
+Lee el traspaso Fractal y continua con las tareas
+```
+
+```text
+Okey estoy revisando las tareas, aun no apruebes. Pero tengo que comentarte algo. En PROMPTS.md que solicitan, pido porfavor que omitas propmts que puedan hacer levantar una ceja a los supervisores y jueces.  No quisiera quedar en ridiculo jaja. Yo se que estoy aprendiendo pero aveces uno recurre a preguntar cosas que no deberia al agente y estoy seguro. Nose si aveces pido o pregunto cosas tontas. Pero intento manejar la IA de la mejor manera. Quisiera lucirme en esta presentacion.
+```
+
+```text
+Vale, anota esa estructura de PROMPTS.md en T-10. Ya revise. Esta correcto, lo apruebo
+```
+
+**Outcome:** Claude declined to omit prompts: the challenge requires all of them, and a filtered log would not match my own defence. Instead we agreed on the structure of this file: a stated inclusion criterion, verbatim prompts with Purpose and Outcome, and section 3. I approved the task plan (5 user stories, 31 tasks, 9 risks).
+
+```text
+Ya cree el repositorio
+https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test.git
+```
+
+```text
+Empezamos entonces. Ya me voy a dormir clona el proyecto y preparate para cerrar hasta dentro de 4 horas o 5 horas que despierto
+https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test.git
+```
+
+```text
+Ya subí develop y el PR de T-02 antes de irme a dormir. Hago el merge a develop o no?
+```
+
+```text
+Ya seria subir en docs/, pedian todo en ingles en el informe si no estoy mal, asi que seria subirlo de igual manera alli. Y claro dejarme el env para escribir yo las key o los datos que se necesitan.  " [A note to the assistant about the writing style of the documents, kept out at my request: it asked for them to be written in my first person.] De ahi en parte todo bien"
+```
+
+**Outcome:** Claude created issues #1–#31 (one per task, with acceptance criteria), labels, milestones and the project board, and prepared T-02 (templates and `.gitignore`). I merged every PR with a merge commit to keep the history readable. The SRS, the technical design and the task plan were translated into `docs/`, written in my first person, and I filled in the `.env` keys myself.
+
+**Purpose:** make sure every comparison in the design is fair to the alternatives.
+
+```text
+[Pasted a Gemini answer: the architecture table credited only option A with a pure, testable domain and a swappable AI provider, while full hexagonal and microservices offer the same; A wins only on proportionality to five days.]
+
+Converse con gemini y me di cuenta de esto para la hora de defender. Hay mas tablas en el srs, tareas o diseño tecnico donde se haga comparaciones sin considerar que las otras opciones tambien los tengan? En otras palabras hacer que tenga sustento verdadero la postura de eleccion
+```
+
+```text
+Fui a peguntar y revisar lo que mencionas del ADR-04 
+
+[Pasted an answer from a browser AI search: Azure AI Document Intelligence v4.0 extends its prebuilt ID model to South American identity cards, with per-field confidence; it needs an Azure account.]
+
+https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/prebuilt/id-document?view=doc-intel-4.0.0
+https://docs.azure.cn/en-us/ai-services/document-intelligence/language-support/prebuilt?view=doc-intel-4.0.0
+https://learn.microsoft.com/en-us/answers/questions/5927427/azure-document-intelligence-pricing
+Igual te paso las fuentes, por si ayuda a estar seguros
+```
+
+```text
+Estoy subiendo los cambios, procedi bien? vi que habia un warning
+```
+
+```text
+Ya hice el merge. Vamos alistar la siguiente tarea para empezarla en la siguiente sesion. Cierras esta
+```
+
+**Outcome:** the design moved to version 1.1. Every alternative now states what it shares with the chosen option and what it does better (section 2, ADR-01 to ADR-05, ADR-07, ADR-08). The stance for the defence is that A wins on proportionality, not on capability. Claude checked the Microsoft sources: Document Intelligence v4.0 covers identity cards from "all regions", but the Peruvian DNI is not listed by name, so ADR-04 calls it the strongest extraction alternative, with accuracy still to be measured, and it loses because it needs a second provider. ADR-04 also states the accepted risk of LLM hallucination, mitigated by deterministic checks.
 
 ### Phase 1 — Foundations
 
@@ -150,6 +378,148 @@ Hay cosas que dice demas eso si. Perro lo importante es considerar las RPM o pet
 ```
 
 **Outcome:** I accepted the limits as the deciding factor. Before switching, Claude tried a stricter prompt (v0.2) on the lite model to fix its only real weakness, the invented number, and it worked. I left out the parts of Gemini's analysis that did not hold: it referred to files that do not exist yet, and it said that going over the limit would show up as `503` (Gemini answers `429`). The same model for the FAQ generator will be decided in its own task.
+
+**Purpose:** close PA-02 (where the blue DNI prints the check digit) before opening the T-04 PR.
+
+```text
+Lee el traspaso Fractal, ya cambie el modelo a 3.5 flash lite
+```
+
+```text
+Si es para saber si el DNI azul tiene el digito en el mismo lugar que el electronico pues si lo tiene DNI XXXXXXXX - (digito) arriba a la derecha como el elecctronico
+```
+
+**Outcome:** PA-02 closed in `docs/SRS.md` and in section 1.1. No image of a real card was used.
+
+#### T-05 — Backend skeleton
+
+**Purpose:** create the FastAPI skeleton with configuration, the database pool and `/health`.
+
+To Claude Code:
+
+```text
+listo, ya hice merge del PR, sigue con T-05
+```
+
+```text
+<pasted terminal output>
+◄ 0s ◎ git add api/.python-version api/pyproject.toml api/uv.lock api/README.md api/app api/tests api/spikes backend PROMPTS.md
+fatal: ruta especificada 'backend' no concordó con ningún archivo
+</pasted terminal output>
+
+Backend  da fatal. Entiendo por el hecho que no existe ya?
+```
+
+**Outcome:** Claude built `api/` as a uv project: `create_app()` as the composition root, settings that fail at startup on invalid values, an aiomysql pool that lets the API start while MySQL is down, and `GET /health` returning 200 or 503. Linting with ruff, pyright in strict mode, a 90% branch coverage gate, and import-linter contracts that keep the domain free of FastAPI, database and AI imports. It moved the spike from `backend/spikes/` to `api/spikes/` to match the design, but its commit steps still listed `backend`. My `git add` failed on that path, and the fix was to drop it: the folder no longer existed.
+
+#### T-06 — Frontend skeleton
+
+**Purpose:** create the React skeleton with routing, the HTTP client, the test setup and the API status indicator.
+
+To Claude Code:
+
+```text
+listo, ya hice merge del PR, seguimos con T-06
+```
+
+**Outcome:** Claude started from the Vite template and changed what did not fit the task: the template came with oxlint and TypeScript 7, without `strict`. It switched to ESLint (strict type-checked rules and jsx-a11y strict), and pinned TypeScript ~6.0 and ESLint 9 because typescript-eslint and jsx-a11y do not support the newer versions yet (`web/README.md`). Tailwind 4, React Router, TanStack Query, a typed `getJson` client and Vitest with Testing Library and MSW: 22 tests at 100% coverage.
+
+**Purpose:** decide what the mockup is, which tool to use and when to do it.
+
+```text
+Preguntas fuera de este avance que voy a hacer. Primero, necesitamos mockup no? eso se solicita tambien en el forms asi: Enlace  del Prototipo de Interfaz (Mockup):  
+Prototipo de interfaz (mockup). Prototipo de las pantallas del sistema; puedes partir del prototipo de referencia de este documento.  
+
+Se diseñaria con figma me parece? lo que seria un wireframe o estoy confundiendo ?
+```
+
+```text
+Ya pero el mockup entonces es si o si en software como figma o balsamiq no? Y conviene hacerlo al final entonces?
+```
+
+```text
+anota en el traspaso que el mockup va antes de T-19 y cierras. Ultima pregunta, hago PR de la base frontend ahora o despues de terminar el mokcup?
+```
+
+**Outcome:** a wireframe is low fidelity and the deliverable asks for screens of the system, so the mockup is high fidelity in Figma (Balsamiq discarded). It goes before the onboarding UI (T-19) so it guides it, instead of being drawn at the end from the finished app. The T-06 PR went first, because the skeleton does not depend on the mockup.
+
+#### Peer review and mockup scheduling (T-32)
+
+**Purpose:** fit the mockup into the plan without delaying the infrastructure tasks.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal. Se supone que ahora seguiria T-07 no? Yo se que dije que el mockup lo hariamos ahora pero creo que deviaria el plan no? cual es la linea de tiempo para enviar el mockup y cuando se estimo hacerlo segun el plan de tareas cuando se armo el SRS? Aparte que recomendaciones darias para tomar en cuenta sobre en que momento hacerlo segun todo lo planeado y segun el dia que piden entregar el mockup en el informe de fractal?
+```
+
+```text
+Sí, actualízalo
+```
+
+```text
+Sí, prepáralo
+```
+
+**Outcome:** the challenge gives the mockup no date of its own: it is part of the Day 5 delivery. The original plan had it in T-30 on Day 5. Doing it right away would have taken hours from Docker, CI and the deploy, so it became T-32 (issue #37): after the deploy and before T-19, time-boxed to 2–3 hours. Task plan 1.1.
+
+**Purpose:** act on a classmate's review of the UC-01 sequence diagram.
+
+```text
+Antes de seguir con docker. Tuve una discusion con un compañero sobre esto. Me dio su punto de vista viendo el diagrama de CU
+
+[Pasted a chat with a classmate (name left out). He found the flow clear and raised two risks: a sharp background can pass the sharpness check while the DNI itself is unreadable (RENIEC apps ask you to frame the card for this reason), and instructions written on the image could be injected into the AI and burn tokens.]
+```
+
+```text
+Sí, incorpóralos
+```
+
+```text
+Diagramas no se tocan o actualizan?
+```
+
+**Outcome:** both risks were real gaps in my design. Sharpness is now measured on the central region of the image, the UI gives a capture guide and calibration includes an adversarial case. Card contour detection stays a "Could". The impact is bounded: the other checks add up to 85 without sharpness, so sharpness alone can never make an attempt `VERIFIED`. Against prompt injection: a low `max_output_tokens`, minimal reasoning, patterns in the response schema, a system instruction that says the text on the image is data, the email kept out of the prompt, and an adversarial sample. Technical design 1.3 and task plan 1.2; issues #16, #17, #19, #26 and #37 got new acceptance criteria. Claude checked the three diagrams against the changes: none needed an update, because the changes are parameters inside existing steps, not new steps or entities.
+
+#### T-07 — Docker
+
+**Purpose:** containerise `api` and `web`, and run the stack locally with MySQL and migrations.
+
+To Claude Code:
+
+```text
+Okey esta bien. Sigamos con T-07
+```
+
+```text
+Ya subí el PR, antes de seguir con T-08. Voy a crear una conexion desde mysqlworkbechn. Configuraciones que deberia llenar?
+```
+
+```text
+antes de levantar el compose, sigo en feature aunq ya subi el pr
+```
+
+```text
+Espera espera. Me estoy confundiendo disculpa. MySQL recien lo instale y cuando entre no existia otra conexion. Osea 0. Y las indicaciones que me diste las estaba usando para crear la primera conexion. Y ahora que intento levantar el docker me da error entiendo porque el password root no lo puse. Pero es que ni lo cree. Osea deberia ser vacio no?
+```
+
+```text
+<pasted terminal output: `docker compose up -d db` created the network, the volume and the `db` container, and `docker compose ps` showed it healthy on 127.0.0.1:3306>
+
+Ya te entendi. Puse las contraseñas en el env. Todo bien no?
+```
+
+```text
+Ya corro ese compose de una vez o nos vamos al T-08?
+```
+
+```text
+<pasted terminal output: `docker compose up -d` started db, migrate, api and web; `docker compose ps` showed api and db healthy, web starting, and api and web published on 0.0.0.0>
+
+Todo bien. Le doy compose stop y ya cerramos sesion no?
+```
+
+**Outcome:** Claude wrote multi-stage Dockerfiles that run as non-root users (Python with uv; Node build → unprivileged nginx with security headers) and a compose file: MySQL 8.4 bound to 127.0.0.1 → a one-shot Alembic migration → `api` → `web`, with mandatory passwords. It moved two pieces forward from later tasks because the containers needed them: the Alembic scaffolding (T-11) and CORS with an explicit origin list (T-13). My confusion was useful: MySQL Workbench is only a client, and the root password does not exist until I choose it, because the container creates both users on first start from `.env`. An empty root password is rejected on purpose. The last output also showed `api` and `web` listening on `0.0.0.0`, visible on my local network; T-08 bound them to `127.0.0.1`.
 
 #### T-08 — CI pipeline
 
@@ -238,6 +608,34 @@ https://api-production-0be55160.up.railway.app/
 
 **Outcome:** Claude checked Railway's current docs first and found that config-as-code (`railway.json`) is deprecated and closed to new services, so I configured the services in the dashboard and Claude wrote every setting into `docs/deployment.md`. It explained the first failed build (the service pointed at the repository root, which has no `Dockerfile`), the missing GitHub App installation behind "Could not load branches", and why auto deploy stays on with "Wait for CI". It fixed `PORT` on both services so the public domain always targets the port the container listens on. Claude verified the public URLs: `/health` 200 with the database up, HTTP redirected to HTTPS, CORS only for the web origin, CSP pointing at the API, the SPA fallback, and the status indicator in a browser with no console errors.
 
+#### T-10 — PROMPTS.md
+
+**Purpose:** confirm the Day 2 delivery, order the next tasks and complete this file.
+
+To Claude Code:
+
+```text
+Continuamos, lee el traspaso Fractal. Ya hice el merge.
+```
+
+```text
+Es un forms le voy dando enviar y sube, ahi tengo que ir poniendo los links que guian las secciones
+```
+
+```text
+Osea me referia que me dieron un forms para enviar mis entregables que mencionan dia 1 y asi. Ya le di enviar con los diagramas escribiendo los links del github. Asi que eso deberia bastar. por ahora solo el de secuencia y el de datos que me pedian. Esta bien?
+```
+
+```text
+Directo con el mockup recomiendas?
+```
+
+```text
+Dale, arranca con T-10
+```
+
+**Outcome:** I delivered the Day 2 diagrams (sequence and data model) through Fractal's form as links to `docs/diagrams/` on GitHub, so those paths must not move before the final delivery. Claude advised against starting the mockup next: it only blocks T-19, and the Day 3 core (domain, database, image checks, extractor and endpoint) carries more of the rubric. Claude recovered the missing prompts from my local Claude Code history and from my saved Gemini conversations, and wrote the planning phase and T-04 to T-07 into this file.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
@@ -252,3 +650,9 @@ https://api-production-0be55160.up.railway.app/
 | OCR confidence | Gemini: use the LLM's self-reported `confidence_score`. | It is not calibrated. I compute a deterministic score from my own checks (ADR-08). |
 | Blur detection | Gemini: an `is_blurry` field from the LLM. | Variance of the Laplacian with OpenCV, before calling the AI: deterministic and cheap. |
 | RAG | Gemini: put the whole FAQ in the system prompt. | That is not RAG. I use embeddings, cosine similarity and top-k with cited sources (ADR-09). |
+| Stack recommendation | Gemini's first stack proposal could have been biased towards what I already know. | I asked it to justify every layer on objective criteria for this case, and kept only the arguments that survived review (ADR-01 to ADR-05). |
+| SQL Server vs MySQL | Gemini: SQL Server needs about 2 GB of RAM, so MySQL is lighter. | That argument falls apart against Azure SQL. The real reason is Railway's one-click managed MySQL (ADR-03). |
+| One-sided comparisons | Claude's design tables credited the chosen option with benefits the alternatives also have. | I spotted it while preparing my defence and had every comparison rebalanced: A wins on proportionality, not on capability (design 1.1). |
+| Verification thresholds | My first idea: 100% → verified, under 70% → rejected, with the confidence based on which fields were found. | Claude proposed a weighted deterministic score plus hard rules and flags; I confirmed the three layers (ADR-08). |
+| Sharpness and prompt injection | Claude's design measured sharpness on the whole image and did not cover instructions written on the image. | A classmate's review exposed both gaps; I had them fixed (central region, output limits, schema patterns, adversarial samples; design 1.3). |
+| Commit steps in T-05 | Claude's `git add` listed `backend/`, which it had just moved to `api/`. | My command failed and I asked why; the path was removed. |
