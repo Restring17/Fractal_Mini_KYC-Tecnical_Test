@@ -28,6 +28,13 @@ npm run build
 
 Tests use Vitest, Testing Library and MSW. Unhandled requests fail the test.
 
+## Docker
+
+`Dockerfile` builds the bundle with Node 24 and serves it with unprivileged nginx on `PORT`
+(default 8080). `VITE_API_BASE_URL` is a **build argument** (baked into the bundle) and
+`API_ORIGIN` a **runtime variable** for the CSP `connect-src`; both must point to the same API.
+Security headers live in `nginx/security-headers.inc.template`.
+
 ## Structure
 
 ```

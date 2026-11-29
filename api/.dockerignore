@@ -1,0 +1,12 @@
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+__pycache__/
+**/__pycache__/
+tests/
+spikes/
+.env
+.env.*
+README.md

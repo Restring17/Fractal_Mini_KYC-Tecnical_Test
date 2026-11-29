@@ -1,0 +1,7 @@
+# Security headers (technical design, A05). Included in every location because nginx drops
+# inherited add_header directives as soon as a location defines its own.
+# connect-src allows only this origin and the API (${API_ORIGIN}).
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${API_ORIGIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Strict-Transport-Security "max-age=31536000" always;
