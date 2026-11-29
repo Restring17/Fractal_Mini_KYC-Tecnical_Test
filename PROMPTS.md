@@ -151,6 +151,18 @@ Hay cosas que dice demas eso si. Perro lo importante es considerar las RPM o pet
 
 **Outcome:** I accepted the limits as the deciding factor. Before switching, Claude tried a stricter prompt (v0.2) on the lite model to fix its only real weakness, the invented number, and it worked. I left out the parts of Gemini's analysis that did not hold: it referred to files that do not exist yet, and it said that going over the limit would show up as `503` (Gemini answers `429`). The same model for the FAQ generator will be decided in its own task.
 
+#### T-08 — CI pipeline
+
+**Purpose:** build the GitHub Actions quality gate and enable Dependabot.
+
+To Claude Code:
+
+```text
+lee el traspaso de Fractal y sigamos con T-08
+```
+
+**Outcome:** Claude wrote `.github/workflows/ci.yml` with four jobs (gitleaks over the full history, API checks with the 90% branch coverage gate and pip-audit, web checks with npm audit, and a build of both Docker images) and `.github/dependabot.yml` with weekly PRs to `develop`. Actions are pinned to commit SHAs after checking their latest releases. Dependabot ignores the TypeScript and ESLint majors that are pinned on purpose (`web/README.md`). Claude ran every step locally before the first push. It also bound the `api` and `web` ports to `127.0.0.1`, a pending improvement from T-07.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |

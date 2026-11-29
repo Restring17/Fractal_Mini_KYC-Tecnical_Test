@@ -46,7 +46,7 @@ services:
       <<: *db-client
       ALLOWED_ORIGINS: http://localhost:8080
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # only from this machine
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -60,7 +60,7 @@ services:
     environment:
       API_ORIGIN: http://localhost:8000
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080" # only from this machine
     depends_on:
       api:
         condition: service_healthy
