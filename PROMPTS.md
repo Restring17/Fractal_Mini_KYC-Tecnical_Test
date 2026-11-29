@@ -636,6 +636,20 @@ Dale, arranca con T-10
 
 **Outcome:** I delivered the Day 2 diagrams (sequence and data model) through Fractal's form as links to `docs/diagrams/` on GitHub, so those paths must not move before the final delivery. Claude advised against starting the mockup next: it only blocks T-19, and the Day 3 core (domain, database, image checks, extractor and endpoint) carries more of the rubric. Claude recovered the missing prompts from my local Claude Code history and from my saved Gemini conversations, and wrote the planning phase and T-04 to T-07 into this file.
 
+### Phase 2 — Day 3 core
+
+#### T-14 — Domain: check digit, checks and reading score
+
+**Purpose:** write the pure verification core test-first: the check digit, the four `Check` objects and the score.
+
+To Claude Code:
+
+```text
+lee el traspaso Fractal y sigamos con T-14
+```
+
+**Outcome:** Claude wrote the tests before each piece and watched them fail first. The check digit tests cover the RENIEC specimens, my synthetic blue sample, the number an AI got wrong, every position of the weights and every remainder of the lookup table, so a change to the formula breaks a test. The domain has no I/O: `ExtractedDocument` and `ImageAnalysis` hold the reading and reject impossible values (a DNI that is not 8 ASCII digits, a negative or non-finite sharpness). The name check normalises accents and accepts apostrophes and hyphens, but not digits, punctuation or a word with no letters. The sharpness threshold is a constructor parameter; reading it from settings is part of T-15.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
