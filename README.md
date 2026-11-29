@@ -4,6 +4,15 @@
 
 Mini KYC digital onboarding PoC: Peruvian DNI extraction (Gemini Flash), deterministic scoring, operator dashboard &amp; RAG FAQ assistant.
 
+## Live demo
+
+| Service | URL |
+| :--- | :--- |
+| Web | https://web-production-ce620979.up.railway.app |
+| API (Swagger UI) | https://api-production-0be55160.up.railway.app/docs |
+
+Deployed on Railway from `develop`, only after CI passes. Setup and settings: [`docs/deployment.md`](docs/deployment.md).
+
 ## Run locally with Docker
 
 Requires Docker with Compose v2.
