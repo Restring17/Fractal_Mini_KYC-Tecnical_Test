@@ -1,0 +1,43 @@
+# Mini KYC Web
+
+React SPA: customer view (`/`) and operator view (`/operator`). Layout and decisions:
+[`docs/technical-design.md`](../docs/technical-design.md), section 3.2.
+
+## Run locally
+
+Requires Node.js 24 or later. Start the API first (see [`api/README.md`](../api/README.md)).
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+The app runs at http://localhost:5173. In development, Vite proxies `/api` and `/health` to
+`http://localhost:8000` (override with `VITE_DEV_API_TARGET`), so the API needs no CORS entry.
+For a build that calls another host, set `VITE_API_BASE_URL` (see `.env.example`).
+
+## Quality checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test               # or: npm run test:coverage
+npm run build
+```
+
+Tests use Vitest, Testing Library and MSW. Unhandled requests fail the test.
+
+## Structure
+
+```
+src/
+├── app/        # router, providers, layout, not-found page
+├── features/   # onboarding (customer), operator; faq-chat arrives with T-25
+└── shared/     # typed HTTP client, API calls, UI components
+```
+
+## Tooling notes
+
+- TypeScript is pinned to 6.0: `typescript-eslint` does not support TypeScript 7 yet.
+- ESLint is pinned to 9: `eslint-plugin-jsx-a11y` does not support ESLint 10 yet.
