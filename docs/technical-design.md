@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.2 · **Status:** approved
+**Version:** 1.3 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -15,6 +15,7 @@
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved: React + FastAPI kept (rationale in ADR-01/02) |
 | 1.1 | 2026-11-28 | Adrian Ramírez | Comparisons rebalanced: each alternative now states what it shares with the chosen option and what it does better; ADR-04 states Document Intelligence's verified coverage (v4.0 docs) |
 | 1.2 | 2026-11-28 | Adrian Ramírez | Spike T-04: model ID confirmed in ADR-04; check digit decision in ADR-11 |
+| 1.3 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Peer review: sharpness measured on the central region (a sharp, textured background could pass a blurry DNI); LLM01 hardened with an output token cap, schema patterns, an image-text-is-data instruction, no email in the prompt and an adversarial test |
 
 ---
 
@@ -100,7 +101,7 @@ web/src/
 | Where | Kind | Choice | Why in this context | Rejected and why |
 | :--- | :--- | :--- | :--- | :--- |
 | Submission validation | Pattern | **Fail-fast ordered by cost:** size → signature → decoding → sharpness → AI | Cheap rejections spend no AI quota or latency (RNF-02 ≤ 1.5 s) | Validating everything after the AI: expensive and slow |
-| Sharpness | Algorithm | **Variance of the Laplacian** on grayscale **resized to 1000 px wide** | Deterministic, O(pixels), one line of OpenCV and the most cited baseline; resizing makes the value comparable across resolutions | Tenengrad or FFT-based metrics: comparable or better on some images, but more parameters to tune with no evidence I need them. LLM `is_blurry`: free to obtain, but not calibrated or reproducible |
+| Sharpness | Algorithm | **Variance of the Laplacian** on grayscale **resized to 1000 px wide**, measured on the **central region (~70 % of width and height)** | Deterministic, O(pixels), one line of OpenCV and the most cited baseline; resizing makes the value comparable across resolutions. The central crop limits a known false positive: a sharp, textured background (table, keyboard, printed page) raising the score of a small or blurry DNI. Impact is bounded by design: with the RF-VER-01 weights, sharpness alone can never turn an attempt into Verified (check digit + name + face already add up to 85). The UI asks for the DNI to fill the photo on a plain background (T-19) | Document contour detection (largest quadrilateral with the ID-1 aspect ratio ≈ 1.586): measures only the card, but fragile with lighting and backgrounds; a Could after T-26, falling back to the central crop and never rejecting when no contour is found. Live capture frame (like RENIEC's app): the strongest control, out of scope because the PoC uploads files. Tenengrad or FFT-based metrics: comparable or better on some images, but more parameters to tune with no evidence I need them. LLM `is_blurry`: free to obtain, but not calibrated or reproducible |
 | Face | Algorithm | **OpenCV YuNet** (`FaceDetectorYN`, ~230 KB ONNX model) | Deterministic and more robust than Haar on small faces like the DNI photo | Haar cascades: faster and bundled with OpenCV (no model file to ship), but miss small or tilted faces more often. LLM field: no extra code, but self-reported |
 | Check digit | Algorithm | Weighted modulo 11 over the 8 digits, pure function (ADR-11) | Detects reading errors (RF-VER-02). Not official: validated with real DNIs | Other community variants: fail on the RENIEC specimens (ADR-11) |
 | Checks | Pattern | List of `Check` objects with `evaluate(reading) -> CheckResult` | Open/closed: adding a check does not touch the score; each one is tested alone | Chained `if`s in one long method |
@@ -366,7 +367,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | RNF-23 | `docker compose up` (MySQL + migrations + api + web) | Test on a clean machine |
 | RNF-24 | pydantic-settings: credentials, thresholds (`SCORE_REJECT=60`, `SCORE_VERIFY=85`, `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL`, `FAQ_MIN_SIMILARITY`), origins | Inspection |
 
-**Defaults to calibrate:** `SHARPNESS_MIN = 60`, `SHARPNESS_OPTIMAL = 120` (variance at 1000 px wide) and `FAQ_MIN_SIMILARITY = 0.60`. They are starting points: I tune them with the test sets (sharp and blurry images; in- and out-of-domain questions), and the chosen value and how it was obtained go to the README.
+**Defaults to calibrate:** `SHARPNESS_MIN = 60`, `SHARPNESS_OPTIMAL = 120` (variance at 1000 px wide) and `FAQ_MIN_SIMILARITY = 0.60`. They are starting points: I tune them with the test sets (sharp and blurry images, including a blurry DNI on a sharp, textured background; in- and out-of-domain questions), and the chosen value and how it was obtained go to the README.
 
 ## 8 SECURITY (OWASP)
 
@@ -374,12 +375,12 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | :--- | :--- | :--- |
 | A01 Broken access control | The operator view has no login (out of scope, SRS 1.3) and exposes names and DNIs | **Accepted and declared risk:** sample data only (SUP-02), UUIDs instead of sequential IDs, restricted CORS. In production: OIDC + roles + audit (waiting room) |
 | A03 Injection | Filters and search | Only SPs with bound parameters; `status` as a validated enum; `q` with max length and pattern |
-| A04 Insecure design | Abuse of the AI quota | Rate limit, fail-fast before the AI, timeouts |
+| A04 Insecure design | Abuse of the AI quota | Rate limit, fail-fast before the AI, timeouts, output token cap on every model call |
 | A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
 | A09 Logging | Traceability without leaks | Structured logs with correlation ID; masked DNI; no images |
 | File upload | Malicious files and decompression bombs | Cap on bytes read; signature; pixel limit before decoding; never written to disk |
-| LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
+| LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^\d{8}$`, check digit `^\d$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
 | LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
 | Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention |
 
