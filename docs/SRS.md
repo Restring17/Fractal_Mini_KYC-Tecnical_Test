@@ -5,7 +5,7 @@
 > The **how** is in [technical-design.md](technical-design.md) and the **when** in [task-plan.md](task-plan.md).
 > Source: Fractal technical challenge DTP-L3-2026 (Developer Training Program, level 3).
 
-**Version:** 1.0 · **Status:** approved
+**Version:** 1.1 · **Status:** approved
 
 **ID legend.** IDs are stable and shared with the GitHub issues: `ON` business objective · `UC` use case · `RES` imposed constraint · `SUP` assumption · `DEP` external dependency · `RF` functional requirement · `RNF` non-functional requirement · `PA` open question.
 
@@ -16,6 +16,7 @@
 | 0.1 | 2026-11-27 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Initial draft from the Day 0 brainstorming |
 | 0.2 | 2026-11-28 | Adrian Ramírez | PA-01 resolved: user interface in Spanish |
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved (PA-02 and PA-03 still open) |
+| 1.1 | 2026-11-28 | Adrian Ramírez | Spike T-04: PA-02 answered for both formats; RF-VER-02 states that the check digit algorithm is not official |
 
 ---
 
@@ -200,7 +201,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 | ID | Requirement | Priority | Risk | Verification | Origin |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **RF-VER-01** | The system SHALL compute the reading score as the sum of the points of the passed checks: consistent check digit (35), plausible name (30), face detected (20) and optimal sharpness (15). | Must | Medium | Test | ON-01 |
-| **RF-VER-02** | The system SHALL pass the check digit check when the digit read matches the one computed from the DNI number. | Must | Medium | Test | ON-01 |
+| **RF-VER-02** | The system SHALL pass the check digit check when the digit read matches the one computed from the DNI number. RENIEC does not publish the algorithm: I use the community weighted modulo 11 variant (weights 3, 2, 7, 6, 5, 4, 3, 2 and the table 6, 7, 8, 9, 0, 1, 1, 2, 3, 4, 5), which matched 3 out of 3 real DNIs I checked locally. A mismatch adds a flag that sends the attempt to review (RF-VER-09); it never rejects it on its own. | Must | Medium | Test | ON-01 |
 | **RF-VER-03** | The system SHALL pass the name check when the name has at least two words made only of letters (including accents and ñ), apostrophes or hyphens. | Must | Low | Test | ON-01 |
 | **RF-VER-04** | The system SHALL pass the face check when at least one face is detected in the image. | Must | Medium | Test | ON-01 |
 | **RF-VER-05** | The system SHALL pass the sharpness check when sharpness reaches the configured optimal threshold. | Must | Low | Test | ON-01 |
@@ -315,7 +316,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 | ID | Question | Affects | Status |
 | :--- | :--- | :--- | :--- |
 | **PA-01** | UI language: Spanish (Peruvian customers, like the mockup) or English (the committee)? | RF-ONB, RF-OPE, RF-FAQ, FAQ base | **Resolved (2026-11-28):** UI and FAQ base in Spanish, because the users are Peruvian customers and the mockup is in Spanish. Code, API, README, Swagger and these documents in English (RES-09). |
-| **PA-02** | Do both DNI formats (blue and electronic) show the check digit on the front? To be checked with sample documents. | SUP-01, RF-VER-02 | Open (spike T-04) |
+| **PA-02** | Do both DNI formats (blue and electronic) show the check digit on the front? To be checked with sample documents. | SUP-01, RF-VER-02 | **Answered (2026-11-28):** yes. Both electronic versions (DNIe 2.0 and 3.0) show it after the hyphen, next to "CUI", and Gemini reads it (spike T-04). The blue DNI shows it in the same place, top right, as `DNI XXXXXXXX - d`. I confirmed the layout myself; no image of a real card is stored. |
 | **PA-03** | What is the exact retention period for KYC evidence under SBS regulation (Res. 2660-2015)? For the defense only. | 1.3 | Open |
 | **PA-04** | Are these documents translated into English when copied to the repository? | RES-09 | **Resolved (2026-11-28):** yes, everything in the repository is in English. |
 

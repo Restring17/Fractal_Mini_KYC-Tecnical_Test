@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.1 · **Status:** approved
+**Version:** 1.2 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -14,6 +14,7 @@
 | 0.1 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Initial draft: architecture A, atomic persistence with one SP and JSON (option A), data model and UC-01 sequence |
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved: React + FastAPI kept (rationale in ADR-01/02) |
 | 1.1 | 2026-11-28 | Adrian Ramírez | Comparisons rebalanced: each alternative now states what it shares with the chosen option and what it does better; ADR-04 states Document Intelligence's verified coverage (v4.0 docs) |
+| 1.2 | 2026-11-28 | Adrian Ramírez | Spike T-04: model ID confirmed in ADR-04; check digit decision in ADR-11 |
 
 ---
 
@@ -101,7 +102,7 @@ web/src/
 | Submission validation | Pattern | **Fail-fast ordered by cost:** size → signature → decoding → sharpness → AI | Cheap rejections spend no AI quota or latency (RNF-02 ≤ 1.5 s) | Validating everything after the AI: expensive and slow |
 | Sharpness | Algorithm | **Variance of the Laplacian** on grayscale **resized to 1000 px wide** | Deterministic, O(pixels), one line of OpenCV and the most cited baseline; resizing makes the value comparable across resolutions | Tenengrad or FFT-based metrics: comparable or better on some images, but more parameters to tune with no evidence I need them. LLM `is_blurry`: free to obtain, but not calibrated or reproducible |
 | Face | Algorithm | **OpenCV YuNet** (`FaceDetectorYN`, ~230 KB ONNX model) | Deterministic and more robust than Haar on small faces like the DNI photo | Haar cascades: faster and bundled with OpenCV (no model file to ship), but miss small or tilted faces more often. LLM field: no extra code, but self-reported |
-| Check digit | Algorithm | Weighted modulo 11 over the 8 digits, pure function | Detects reading errors (RF-VER-02). **To be validated with samples (PA-02)** | — |
+| Check digit | Algorithm | Weighted modulo 11 over the 8 digits, pure function (ADR-11) | Detects reading errors (RF-VER-02). Not official: validated with real DNIs | Other community variants: fail on the RENIEC specimens (ADR-11) |
 | Checks | Pattern | List of `Check` objects with `evaluate(reading) -> CheckResult` | Open/closed: adding a check does not touch the score; each one is tested alone | Chained `if`s in one long method |
 | Status | Pattern | Pure function with explicit precedence: hard rule > low score > flags > verified | RF-VER-16; truth table easy to cover with tests and mutation | State machine: there are no transitions, it is a one-off decision |
 | AI provider | Pattern | **Strategy + ports** (`DocumentExtractor`); adapter selected by environment variable in the composition root | RNF-22; tests use a fake without network | Calling the SDK from the service |
@@ -413,13 +414,13 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 
 ### ADR-04 — Gemini Flash with structured output
 - **Context:** RES-05; I need specific fields from the Peruvian DNI, plus answers and embeddings for the FAQ.
-- **Decision:** Gemini Flash with a response schema; the model ID in an environment variable.
+- **Decision:** Gemini Flash with a response schema; the model ID in an environment variable. **Spike T-04 (2026-11-28):** `gemini-3.5-flash-lite` with prompt v0.2. It read 24 of 24 fields on 4 legible samples in 1–2 s and returned `null` on the blurred one. I chose it over `gemini-3.5-flash` (just as accurate, but 3–17 s) and over `gemini-3.6/3.8-flash`, which allow only 5 requests per minute and 20 a day on the free tier, against 15 and 500 for the lite model. `gemini-2.5-flash` is listed but no longer available to new API keys. Details in `PROMPTS.md`.
 - **Alternatives and what each does better:**
   - **AWS Rekognition `DetectText`:** classic OCR that does not invent text and returns a confidence per word. But it returns loose lines, so I would need fragile positional rules to know which line is the name.
   - **Azure AI Document Intelligence (`prebuilt-idDocument`, v4.0):** the strongest alternative for extraction. It is a model built for ID documents, returns named fields with a confidence for each, and since v4.0 covers identity cards from all regions, South America included. But the documentation does not list the Peruvian DNI by name (it falls under the generic "Other" row), so its accuracy on our formats would have to be measured. It also does not cover chat or embeddings, so I would need a second provider and a second cloud account.
   - **Tesseract (local):** free, and the image **never leaves the server**, which is the strongest privacy option. But it has no field semantics and is weaker on phone photos.
 - **What decides it:** Gemini returns the named fields directly as validatable JSON, and the same provider covers chat and embeddings for the FAQ. Document Intelligence would win on per-field confidence and on being a model trained for this exact task; I give that up for a single provider and a single integration in a 5-day plan.
-- **Consequences and accepted risks:** a generative model can **hallucinate** a plausible value, which classic OCR does not do. I mitigate it with the deterministic checks (check digit, name format, face, sharpness) and the operator review; the LLM never decides the status (ADR-08). I also accept the dependency on an external service and free-tier privacy (section 8). The `DocumentExtractor` port allows swapping it, for example to Tesseract or Document Intelligence if privacy or cost required it.
+- **Consequences and accepted risks:** a generative model can **hallucinate** a plausible value, which classic OCR does not do. I mitigate it with the deterministic checks (check digit, name format, face, sharpness) and the operator review; the LLM never decides the status (ADR-08). I also accept the dependency on an external service, free-tier privacy (section 8) and the free-tier rate limit: 15 requests per minute for the whole application. The adapter maps Gemini's `429` to the controlled "service unavailable" response (RF-EXT-10/11). The `DocumentExtractor` port allows swapping it, for example to Tesseract or Document Intelligence if privacy or cost required it.
 
 ### ADR-05 — Railway
 - **Context:** RES-06; public URL on Day 5.
@@ -453,6 +454,12 @@ See section 2 (approach A). For the defense: "ports only for what changes or is 
 
 ### ADR-10 — Do not store the DNI image
 Decided in the SRS (1.3, RF-REG-06). The image is processed in memory and never written to disk or logs.
+
+### ADR-11 — Check digit as an unofficial heuristic
+- **Context:** RF-VER-02 needs the check digit algorithm, and RENIEC does not publish it. Three community variants share the weights (3, 2, 7, 6, 5, 4, 3, 2) and differ in how the sum becomes the digit.
+- **Decision:** the lookup table variant: `index = 11 - (sum mod 11)` (11 becomes 0) over `[6, 7, 8, 9, 0, 1, 1, 2, 3, 4, 5]`.
+- **Evidence:** it matched 3 out of 3 real DNIs I checked locally (the numbers were not stored) and the RENIEC DNIe 2.0 specimen. The other two variants (`11 - remainder` with 10 as 1, and `K0123456789`) failed on both specimens. The DNIe 3.0 specimen prints `10714515-4`, which no sum-based formula can produce together with the 2.0 specimen (same weighted sum, different digit), so I treat it as an intentionally inconsistent sample and use it as the `CHECK_DIGIT_MISMATCH` test case.
+- **Consequences:** a mismatch only flags the attempt for review (RF-VER-09); it never rejects it on its own. The check catches misreadings (in the spike, a number invented on a blurred image failed it), not forgeries. In production I would confirm the identity against the RENIEC web service instead.
 
 ## 10 EXCEPTIONS TO MY BASELINE
 
