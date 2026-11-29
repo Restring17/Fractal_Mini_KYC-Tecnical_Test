@@ -163,10 +163,86 @@ lee el traspaso de Fractal y sigamos con T-08
 
 **Outcome:** Claude wrote `.github/workflows/ci.yml` with four jobs (gitleaks over the full history, API checks with the 90% branch coverage gate and pip-audit, web checks with npm audit, and a build of both Docker images) and `.github/dependabot.yml` with weekly PRs to `develop`. Actions are pinned to commit SHAs after checking their latest releases. Dependabot ignores the TypeScript and ESLint majors that are pinned on purpose (`web/README.md`). Claude ran every step locally before the first push. It also bound the `api` and `web` ports to `127.0.0.1`, a pending improvement from T-07.
 
+**Purpose:** decide how much Dependabot is worth in a 5-day PoC and protect the branches.
+
+```text
+PR creado, revisa el CI
+
+Mas bien estaba consultando del valor de dependabot en el proyecto y como defender  su uso ante el jurado. Segun gemini
+
+[Pasted Gemini answer: Dependabot is mostly governance evidence; version updates are redundant with pip-audit and npm audit, would flood the repo daily, spend CI minutes and dirty the history (RES-10); set the schedule to monthly so no PR arrives before Day 5.]
+```
+
+```text
+Si activa ambos, gemini da una recomendacion
+pídele que incluya el rol de Repository admin en la lista de exclusión (Bypass list) del ruleset. [...]
+```
+
+```text
+Bueno el PR del CI si lo subi pero hay dos de dependabot, fusiono o los dejo esas?
+```
+
+**Outcome:** Claude checked the facts behind Gemini's advice and I kept the weekly schedule (see section 3). With my approval it enabled Dependabot alerts and security updates and created a ruleset for `develop` and `main`: PR required, merge commits only, the five CI checks required, and a bypass for the repository admin limited to pull requests (a direct push stays blocked). For the first two Dependabot PRs, Claude built and ran the web image with both changes: I merged the nginx bump and closed the Node 26 bump, because Node only builds the bundle and I keep one Node major in local, CI and the image.
+
+#### T-09 — Deploy the skeleton to Railway
+
+**Purpose:** deploy `web`, `api` and MySQL to Railway and verify them from outside.
+
+To Claude Code, verbatim (screenshots and pasted Railway settings are described in brackets):
+
+```text
+listo, sigamos con T-09
+```
+
+```text
+Da errores es normal?   [two screenshots: the first build failed with "Railpack failed to prepare the build", and a "Create template" error]
+```
+
+```text
+Okey hay bastante por tener en cuenta   [pasted the api service settings page from Railway]
+```
+
+```text
+Y  si no aparece en installed github apps significa que me falto un paso antes no?
+```
+
+```text
+Ya ya voy bien creo. Ahora la parte network, que puerto?
+```
+
+```text
+Okey en generate domain puse ese puerto para api Y las configs que me dijiste
+```
+
+```text
+El autodeploy when pushed le doy disable? en api
+```
+
+```text
+Desplego   [screenshot: api deployment successful]
+```
+
+```text
+No me sale como en api. le di en generate domain y sale directo Public domain will be generated y me sale para agregar tcp proxy
+```
+
+```text
+listo, ya desplegó web
+```
+
+```text
+https://web-production-ce620979.up.railway.app/
+
+https://api-production-0be55160.up.railway.app/
+```
+
+**Outcome:** Claude checked Railway's current docs first and found that config-as-code (`railway.json`) is deprecated and closed to new services, so I configured the services in the dashboard and Claude wrote every setting into `docs/deployment.md`. It explained the first failed build (the service pointed at the repository root, which has no `Dockerfile`), the missing GitHub App installation behind "Could not load branches", and why auto deploy stays on with "Wait for CI". It fixed `PORT` on both services so the public domain always targets the port the container listens on. Claude verified the public URLs: `/health` 200 with the database up, HTTP redirected to HTTPS, CORS only for the web origin, CSP pointing at the API, the SPA fallback, and the status indicator in a browser with no console errors.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
 | :--- | :--- | :--- |
+| Dependabot schedule | Gemini: switch to `monthly` so no PR arrives before Day 5, because version updates are redundant with the audits and cost CI minutes. | Kept weekly. Monthly runs on the 1st, before the Day 5 delivery, and the first check runs on merge anyway; Actions minutes are free on a public repository; alerts cover CVEs disclosed after the last push, which the audits cannot. |
 | Check digit of the RENIEC specimens | Gemini: both specimens carry an intentionally wrong digit, "remainder 1, not 5". It also offered `45678912-9` as a valid example. | I asked for an independent check. Gemini had confused the remainder with the digit: `41326541-5` is consistent, and `45678912` gives 4, not 9. Only the 3.0 specimen is inconsistent. |
 | Check digit formula | Browser AI search: `11 − remainder`, with 10 → 1 and 11 → 0. | It fails on both specimens. I validated the lookup table variant with real DNIs and declared it an unofficial heuristic (ADR-11). |
 | Blue DNI samples | Gemini offered two blue DNIs from news photos. | Discarded: they belong to real people (SUP-02). I used a synthetic sample instead. |

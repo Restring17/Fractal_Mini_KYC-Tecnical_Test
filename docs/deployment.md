@@ -1,0 +1,105 @@
+# Deployment on Railway
+
+Runbook for the public deployment (T-09, ADR-05). Railway runs three services in one project, all
+on the project's private network:
+
+| Service | Source | Public | Health check |
+| :--- | :--- | :--- | :--- |
+| `MySQL` | Railway MySQL template (managed, with a volume) | No | — |
+| `api` | `api/Dockerfile` | `https://<api-domain>` | `GET /health` (200 only when MySQL answers) |
+| `web` | `web/Dockerfile` | `https://<web-domain>` | `GET /` |
+
+Railway's config-as-code files (`railway.json`) are deprecated and new services can no longer use
+them, so I configure the services in the dashboard and record every setting here. The build itself
+is in code: both services are built from their Dockerfiles.
+
+## 1. Project and database
+
+1. Create a project and add **MySQL** from the template. Keep the service name `MySQL`, because
+   the variables below reference it.
+2. Do **not** enable public access on MySQL: only `api` reaches it, through the private network.
+
+## 2. `api` service
+
+Add a service from this GitHub repository and set:
+
+| Setting | Value | Why |
+| :--- | :--- | :--- |
+| Root directory | `/api` | Monorepo: Railway only pulls this folder and finds `api/Dockerfile` |
+| Branch | `develop` (switched to `main` at release) | GitFlow |
+| Wait for CI | On | A commit deploys only after the GitHub Actions checks pass |
+| Watch paths | `/api/**` | Changes in `web/` or `docs/` do not redeploy the API |
+| Pre-deploy command | `alembic upgrade head` | Migrations run once per deploy, inside the private network, before the new version goes live |
+| Healthcheck path | `/health` | The new deployment only goes live after a 200 |
+| Restart policy | On failure | |
+| Networking | Generate a public domain | Railway terminates HTTPS and injects `PORT`; the container listens on it |
+
+Variables (`MySQL.*` are reference variables; nothing secret is typed by hand):
+
+```env
+PORT=8000
+MYSQL_HOST=${{MySQL.MYSQLHOST}}
+MYSQL_PORT=${{MySQL.MYSQLPORT}}
+MYSQL_DATABASE=${{MySQL.MYSQLDATABASE}}
+MYSQL_USER=${{MySQL.MYSQLUSER}}
+MYSQL_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+ALLOWED_ORIGINS=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
+```
+
+`PORT` is fixed so the public domain always targets the port the container listens on.
+`GEMINI_API_KEY` and `GEMINI_MODEL` are added when the extraction adapter lands (T-17).
+
+## 3. `web` service
+
+| Setting | Value |
+| :--- | :--- |
+| Root directory | `/web` |
+| Branch | `develop` (switched to `main` at release) |
+| Wait for CI | On |
+| Watch paths | `/web/**` |
+| Healthcheck path | `/` |
+| Restart policy | On failure |
+| Networking | Generate a public domain |
+
+```env
+PORT=8080
+VITE_API_BASE_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
+API_ORIGIN=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
+```
+
+`VITE_API_BASE_URL` is a Docker build argument (declared with `ARG` in `web/Dockerfile`), so it is
+baked into the bundle. `API_ORIGIN` is read at container start for the CSP `connect-src`. Both
+must point to the same API.
+
+Generate both public domains **before** setting these variables, so the references resolve.
+
+## Notes from the first setup
+
+- Connecting the repository creates a service at the repository root and deploys it at once. With
+  no `Dockerfile` at the root, that first build fails ("Railpack failed to prepare the build").
+  Setting the root directory fixes it; Railway then detects the service's `Dockerfile`.
+- If the branch setting shows "Auto deploy unavailable / Could not load branches", the Railway
+  GitHub app cannot read the repository: retry, or grant it access in GitHub (Settings →
+  Applications → Railway → Configure). "Wait for CI" only appears once auto deploy works.
+- Leave Serverless off (cold starts during the demo) and Outbound IPv6 off (not needed).
+
+## 4. Checks after each deploy
+
+```bash
+curl -i https://<api-domain>/health                    # 200 {"status":"ok","database":"up"}
+curl -sI https://<web-domain>/ | grep -i content-security-policy
+curl -si -H "Origin: https://<web-domain>" https://<api-domain>/health | grep -i access-control-allow-origin
+```
+
+In the browser, the web shows "Servicio disponible" with no console errors.
+
+## 5. Known limits of this PoC deployment
+
+- **Database user:** the app connects with the template's user. In production I would split a
+  migration user (DDL, routines) from a runtime user (`EXECUTE` and `SELECT` only).
+- **Health checks run only at deploy time.** Railway does not monitor `/health` afterwards; the
+  container restarts on crash (restart policy), not on a degraded database.
+- **Credits (risk R-05):** the Trial plan is a one-time $5 credit valid for 30 days, with no
+  sleeping. I check the usage page daily until the presentation; if the credit would run out, I
+  move to the Hobby plan ($5/month).
+- **Data:** only sample DNIs are processed (SUP-02). The DNI image is never stored.
