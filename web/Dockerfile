@@ -10,7 +10,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # ---- Runtime: unprivileged nginx serving the bundle ----
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 COPY nginx/ /etc/nginx/templates/
 COPY --from=build /app/dist /usr/share/nginx/html
 # Railway injects PORT; API_ORIGIN must match VITE_API_BASE_URL (used by the CSP).
