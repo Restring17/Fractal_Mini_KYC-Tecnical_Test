@@ -48,3 +48,12 @@ class Reading:
 
     document: ExtractedDocument
     image: ImageAnalysis
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptContext:
+    """What the rules need besides the reading. Emails arrive already normalised."""
+
+    email: str
+    previous_emails: frozenset[str]
+    attempt_date: date

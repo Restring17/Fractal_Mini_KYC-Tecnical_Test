@@ -650,6 +650,18 @@ lee el traspaso Fractal y sigamos con T-14
 
 **Outcome:** Claude wrote the tests before each piece and watched them fail first. The check digit tests cover the RENIEC specimens, my synthetic blue sample, the number an AI got wrong, every position of the weights and every remainder of the lookup table, so a change to the formula breaks a test. The domain has no I/O: `ExtractedDocument` and `ImageAnalysis` hold the reading and reject impossible values (a DNI that is not 8 ASCII digits, a negative or non-finite sharpness). The name check normalises accents and accepts apostrophes and hyphens, but not digits, punctuation or a word with no letters. The sharpness threshold is a constructor parameter; reading it from settings is part of T-15.
 
+#### T-15 — Domain: business rules, flags, status and reason
+
+**Purpose:** finish the pure verification core: age rule, flags, status precedence with its reason, thresholds from settings and mutation testing.
+
+To Claude Code:
+
+```text
+Sí, T-15
+```
+
+**Outcome:** Claude wrote the rules, the status decision and the settings test-first. Design choices it made and I accepted: five stable reason codes (`UNDER_AGE`, `LOW_SCORE`, `FLAGGED`, `SCORE_BELOW_VERIFICATION`, `MEETS_VERIFICATION`); flags are always recorded, even on a rejected attempt; the attempt date is a parameter, so the domain never reads the clock; someone born on 29 February turns 18 on 1 March in a common year; and an unread check digit is not flagged as a "mismatch", because the check already loses its 35 points and the word would mislead the operator. The status is one pure function covered by a truth table. The thresholds keep the names already in `.env.example` and fail at startup when they are out of range or out of order. mutmut killed 175 of 194 mutants on the first run; the survivors showed two weak spots (an adult whose birthday had not come yet that year, and a sharpness threshold of exactly 0), which new tests closed. Final score: 191 of 194 (98.5%), the other 3 being equivalent mutants.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |

@@ -74,3 +74,79 @@ def test_allowed_origins_reject_a_wildcard(monkeypatch: pytest.MonkeyPatch) -> N
 
     with pytest.raises(ValidationError, match="explicit origins"):
         Settings()
+
+
+THRESHOLD_VARIABLES = ("SCORE_REJECT", "SCORE_VERIFY", "SHARPNESS_MIN", "SHARPNESS_OPTIMAL")
+
+
+def test_evaluation_thresholds_default_to_the_design_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in THRESHOLD_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings()
+
+    assert (settings.score_reject, settings.score_verify) == (60, 85)
+    assert (settings.sharpness_min, settings.sharpness_optimal) == (60.0, 120.0)
+
+
+def test_evaluation_thresholds_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SCORE_REJECT", "50")
+    monkeypatch.setenv("SCORE_VERIFY", "90")
+    monkeypatch.setenv("SHARPNESS_MIN", "40.5")
+    monkeypatch.setenv("SHARPNESS_OPTIMAL", "300")
+
+    settings = Settings()
+
+    assert (settings.score_reject, settings.score_verify) == (50, 90)
+    assert (settings.sharpness_min, settings.sharpness_optimal) == (40.5, 300.0)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SCORE_REJECT", "-1"),
+        ("SCORE_VERIFY", "101"),
+        ("SCORE_REJECT", "abc"),
+        ("SHARPNESS_MIN", "-0.1"),
+        ("SHARPNESS_OPTIMAL", "inf"),
+        ("SHARPNESS_OPTIMAL", "nan"),
+    ],
+)
+def test_evaluation_thresholds_reject_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "values"),
+    [
+        ("SCORE_REJECT", "SCORE_VERIFY", ("86", "85")),
+        ("SHARPNESS_MIN", "SHARPNESS_OPTIMAL", ("121", "120")),
+    ],
+)
+def test_evaluation_thresholds_must_be_ordered(
+    monkeypatch: pytest.MonkeyPatch, low: str, high: str, values: tuple[str, str]
+) -> None:
+    monkeypatch.setenv(low, values[0])
+    monkeypatch.setenv(high, values[1])
+
+    with pytest.raises(ValidationError, match=low):
+        Settings()
+
+
+def test_equal_thresholds_are_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in zip(THRESHOLD_VARIABLES, ("70", "70", "100", "100"), strict=True):
+        monkeypatch.setenv(name, value)
+
+    settings = Settings()
+
+    assert settings.score_reject == settings.score_verify == 70
+    assert settings.sharpness_min == settings.sharpness_optimal == 100.0
