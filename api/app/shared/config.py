@@ -1,9 +1,10 @@
 """Settings read from environment variables (RNF-24)."""
 
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,6 +19,23 @@ class Settings(BaseSettings):
     mysql_password: SecretStr = SecretStr("")
     db_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     db_pool_max_size: int = Field(default=5, ge=1, le=50)
+    allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        """Accept a comma-separated list (`ALLOWED_ORIGINS=http://a,http://b`)."""
+        if isinstance(value, str):
+            return tuple(origin.strip() for origin in value.split(",") if origin.strip())
+        return value
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _reject_wildcard(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        """CORS is an allow-list (RNF-14): a wildcard would accept any site."""
+        if "*" in value:
+            raise ValueError("ALLOWED_ORIGINS must list explicit origins, not '*'")
+        return value
 
 
 @lru_cache
