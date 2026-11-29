@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "httpx>=0.29.0",
     "import-linter>=2.17",
+    "mutmut>=3.9.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -53,6 +54,13 @@ addopts = "--strict-markers --cov=app --cov-branch --cov-report=term-missing --c
 [tool.coverage.run]
 branch = true
 source = ["app"]
+
+[tool.mutmut]
+# RNF-20: mutation score >= 80% on the evaluation rules (pure domain only).
+source_paths = ["app/onboarding/domain/"]
+also_copy = ["app/"]
+pytest_add_cli_args_test_selection = ["tests/onboarding/domain/"]
+pytest_add_cli_args = ["--no-cov", "-p", "no:warnings"]
 
 [tool.importlinter]
 root_package = "app"

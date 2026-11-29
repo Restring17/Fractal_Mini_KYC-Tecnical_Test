@@ -1,9 +1,9 @@
 """Settings read from environment variables (RNF-24)."""
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     db_pool_max_size: int = Field(default=5, ge=1, le=50)
     allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    # Evaluation thresholds (RF-VER-18, RF-ONB-10). Defaults to calibrate with real photos (T-26).
+    score_reject: int = Field(default=60, ge=0, le=100)
+    score_verify: int = Field(default=85, ge=0, le=100)
+    sharpness_min: float = Field(default=60.0, ge=0, allow_inf_nan=False)
+    sharpness_optimal: float = Field(default=120.0, ge=0, allow_inf_nan=False)
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
@@ -36,6 +41,15 @@ class Settings(BaseSettings):
         if "*" in value:
             raise ValueError("ALLOWED_ORIGINS must list explicit origins, not '*'")
         return value
+
+    @model_validator(mode="after")
+    def _check_threshold_order(self) -> Self:
+        """A rejection or minimum threshold above its pair would make a status unreachable."""
+        if self.score_reject > self.score_verify:
+            raise ValueError("SCORE_REJECT must not exceed SCORE_VERIFY")
+        if self.sharpness_min > self.sharpness_optimal:
+            raise ValueError("SHARPNESS_MIN must not exceed SHARPNESS_OPTIMAL")
+        return self
 
 
 @lru_cache

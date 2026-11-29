@@ -114,9 +114,18 @@ def test_sharpness_check_passes_from_the_optimal_threshold(sharpness: float, pas
     assert result == CheckResult(CheckType.SHARPNESS, passed=passed, max_points=15)
 
 
+@pytest.mark.parametrize("threshold", [0.0, 0.5])
+def test_sharpness_check_accepts_a_threshold_from_zero(threshold: float) -> None:
+    check = SharpnessCheck(threshold)
+
+    assert check.evaluate(make_reading(sharpness=threshold)).passed
+
+
 @pytest.mark.parametrize("threshold", [-1.0, float("nan"), float("inf")])
 def test_sharpness_check_rejects_an_invalid_threshold(threshold: float) -> None:
-    with pytest.raises(ValueError, match="threshold"):
+    with pytest.raises(
+        ValueError, match=r"^The optimal sharpness threshold must be finite and non-negative$"
+    ):
         SharpnessCheck(threshold)
 
 

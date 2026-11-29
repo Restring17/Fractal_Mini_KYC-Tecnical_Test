@@ -59,7 +59,7 @@ def test_weights_every_position() -> None:
     "dni", ["1234567", "123456789", "", "1234567a", FULLWIDTH_DIGITS, ARABIC_INDIC_DIGITS]
 )
 def test_rejects_anything_but_eight_ascii_digits(dni: str) -> None:
-    with pytest.raises(ValueError, match="8 digits"):
+    with pytest.raises(ValueError, match=r"^A DNI number must be exactly 8 digits$"):
         compute_check_digit(dni)
 
 
