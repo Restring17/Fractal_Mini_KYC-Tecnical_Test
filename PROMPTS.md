@@ -14,7 +14,7 @@ Every prompt I used to build this project, as the challenge requires (RES-12).
 ### 1.1 DNI extraction — v0.2 (spike T-04)
 
 - **Model:** `gemini-3.5-flash-lite` (`GEMINI_MODEL`), `temperature=0`, structured output with the schema below.
-- **Source:** [`backend/spikes/gemini_extraction_spike.py`](backend/spikes/gemini_extraction_spike.py). The production adapter (T-17) will start from this version.
+- **Source:** [`api/spikes/gemini_extraction_spike.py`](api/spikes/gemini_extraction_spike.py). The production adapter (T-17) will start from this version.
 - **v0.1 → v0.2:** added the sentence about blurred digits to the `dni_number` rule, after v0.1 let the lite model invent a number (see the results).
 
 ```text

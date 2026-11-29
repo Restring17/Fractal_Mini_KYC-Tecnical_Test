@@ -1,0 +1,26 @@
+"""Settings read from environment variables (RNF-24)."""
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings. Unknown variables are ignored; invalid values fail at startup."""
+
+    model_config = SettingsConfigDict(extra="ignore", frozen=True)
+
+    mysql_host: str = Field(default="localhost", min_length=1)
+    mysql_port: int = Field(default=3306, ge=1, le=65535)
+    mysql_database: str = Field(default="mini_kyc", min_length=1)
+    mysql_user: str = Field(default="mini_kyc", min_length=1)
+    mysql_password: SecretStr = SecretStr("")
+    db_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+    db_pool_max_size: int = Field(default=5, ge=1, le=50)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the process-wide settings, read once."""
+    return Settings()

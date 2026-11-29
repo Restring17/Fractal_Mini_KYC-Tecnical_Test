@@ -7,7 +7,7 @@
 Throwaway code. It is not part of the application; T-17 builds the real adapter.
 
 Usage (from the repository root):
-    uv run --env-file .env backend/spikes/gemini_extraction_spike.py <samples_dir>
+    uv run --env-file .env api/spikes/gemini_extraction_spike.py <samples_dir>
 
 `<samples_dir>` holds sample or fictitious DNI images (never real third-party data)
 and, optionally, `expected.json` mapping each file name to the expected fields.
