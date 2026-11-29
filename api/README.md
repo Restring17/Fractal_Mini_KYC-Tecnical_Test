@@ -26,7 +26,9 @@ uv run lint-imports
 uv run pytest
 ```
 
-`pytest` fails below 90% branch coverage. `lint-imports` keeps `app.onboarding.domain` free of
+`pytest` fails below 90% branch coverage. `tests/integration/` starts MySQL 8.4 with
+Testcontainers (Docker required), applies the Alembic migrations as a non-root user, and tests the
+schema and stored procedures, including rollbacks. Skip them with `uv run pytest -m "not integration"`. `lint-imports` keeps `app.onboarding.domain` free of
 FastAPI, the database driver, the AI SDK and image libraries, and keeps the features independent.
 
 ### Mutation testing (RNF-20)

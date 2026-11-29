@@ -662,6 +662,18 @@ Sí, T-15
 
 **Outcome:** Claude wrote the rules, the status decision and the settings test-first. Design choices it made and I accepted: five stable reason codes (`UNDER_AGE`, `LOW_SCORE`, `FLAGGED`, `SCORE_BELOW_VERIFICATION`, `MEETS_VERIFICATION`); flags are always recorded, even on a rejected attempt; the attempt date is a parameter, so the domain never reads the clock; someone born on 29 February turns 18 on 1 March in a common year; and an unread check digit is not flagged as a "mismatch", because the check already loses its 35 points and the word would mislead the operator. The status is one pure function covered by a truth table. The thresholds keep the names already in `.env.example` and fail at startup when they are out of range or out of order. mutmut killed 175 of 194 mutants on the first run; the survivors showed two weak spots (an adult whose birthday had not come yet that year, and a sharpness threshold of exactly 0), which new tests closed. Final score: 191 of 194 (98.5%), the other 3 being equivalent mutants.
 
+#### T-11 and T-12 — Schema and stored procedures
+
+**Purpose:** create the relational schema and the recording procedures with Alembic, and test them against a real MySQL 8.4.
+
+To Claude Code:
+
+```text
+Sí, T-11/T-12
+```
+
+**Outcome:** Claude wrote integration tests first, with Testcontainers starting MySQL 8.4 and running the real Alembic migrations as a non-root user, then two raw-SQL revisions: `0001` with the four tables, their constraints and indexes, and `0002` with `sp_get_customer_emails` and the atomic `sp_register_attempt`. The rollback tests found a real bug in the design's pseudocode: in strict mode, an unknown enum value raises "Data truncated" with a warning-class SQLSTATE (`01000`), which `EXIT HANDLER FOR SQLEXCEPTION` does not catch. The error reached the caller without a rollback, the transaction stayed open, and the next call committed the half-recorded attempt. Claude reproduced it in isolation before fixing it: the handler now also catches `SQLWARNING`, rolls back, and re-raises warning-class conditions as errors. It also sets a strict `sql_mode` before creating the procedures, because a routine keeps the mode it was created with. I updated the technical design to 1.4. The `migrate` service of the compose applied both revisions on my local database.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
