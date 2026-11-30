@@ -43,6 +43,17 @@ mutants killed (98.5%). The 3 survivors drop `strict=True` from the `zip` in the
 are equivalent because the number is already validated to be exactly 8 digits. It runs locally,
 not in CI: the full suite already gates every PR, and the mutation score is a report.
 
+## Face detection model
+
+`app/onboarding/adapters/models/face_detection_yunet_2026may.onnx` is YuNet, from
+[OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/eb9f4f2d4b79b58e5513b5d25d5f0243a8357bf4/models/face_detection_yunet)
+(commit `eb9f4f2`, MIT license next to the file). It is committed, so neither the build nor the
+startup downloads anything. SHA-256:
+`ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0`.
+
+When the model loads, OpenCV 5 logs a harmless `setPreferableTarget` warning.
+The image tests use a public RENIEC specimen, not a real person's document.
+
 ## Docker
 
 `Dockerfile` builds a slim, non-root image with the locked dependencies (no dev tools). The same

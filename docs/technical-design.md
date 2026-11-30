@@ -17,6 +17,7 @@
 | 1.2 | 2026-11-28 | Adrian Ramírez | Spike T-04: model ID confirmed in ADR-04; check digit decision in ADR-11 |
 | 1.3 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Peer review: sharpness measured on the central region (a sharp, textured background could pass a blurry DNI); LLM01 hardened with an output token cap, schema patterns, an image-text-is-data instruction, no email in the prompt and an adversarial test |
 | 1.4 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-12: the `sp_register_attempt` handler also catches `SQLWARNING` (strict-mode truncations keep a warning SQLSTATE and skipped the rollback); strict `sql_mode` when creating routines; check points are the points awarded |
+| 1.5 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-16: image limits (25 megapixels, 4:1 proportions) and damaged files are reported as `unsupported_format`; YuNet 2026may export for OpenCV 5, minimum score 0.8, one shared detector behind a lock; a single `ImageInspector` port covers sharpness and face |
 
 ---
 
@@ -65,7 +66,7 @@ api/app/
 │   ├── schemas.py           # Pydantic input/output DTOs (OpenAPI contract)
 │   ├── service.py           # use cases: VerifyIdentity, ListAttempts, GetAttemptDetail
 │   ├── domain/              # PURE (no I/O): check_digit, checks, evaluation (status), models
-│   ├── ports.py             # Protocols: DocumentExtractor, FaceDetector, ImageInspector, AttemptRepository
+│   ├── ports.py             # Protocols: DocumentExtractor, ImageInspector, AttemptRepository
 │   └── adapters/            # gemini_extractor, opencv_image (sharpness + face), mysql_repository
 └── faq_chat/
     ├── router.py · schemas.py · service.py
@@ -103,7 +104,7 @@ web/src/
 | :--- | :--- | :--- | :--- | :--- |
 | Submission validation | Pattern | **Fail-fast ordered by cost:** size → signature → decoding → sharpness → AI | Cheap rejections spend no AI quota or latency (RNF-02 ≤ 1.5 s) | Validating everything after the AI: expensive and slow |
 | Sharpness | Algorithm | **Variance of the Laplacian** on grayscale **resized to 1000 px wide**, measured on the **central region (~70 % of width and height)** | Deterministic, O(pixels), one line of OpenCV and the most cited baseline; resizing makes the value comparable across resolutions. The central crop limits a known false positive: a sharp, textured background (table, keyboard, printed page) raising the score of a small or blurry DNI. Impact is bounded by design: with the RF-VER-01 weights, sharpness alone can never turn an attempt into Verified (check digit + name + face already add up to 85). The UI asks for the DNI to fill the photo on a plain background (T-19) | Document contour detection (largest quadrilateral with the ID-1 aspect ratio ≈ 1.586): measures only the card, but fragile with lighting and backgrounds; a Could after T-26, falling back to the central crop and never rejecting when no contour is found. Live capture frame (like RENIEC's app): the strongest control, out of scope because the PoC uploads files. Tenengrad or FFT-based metrics: comparable or better on some images, but more parameters to tune with no evidence I need them. LLM `is_blurry`: free to obtain, but not calibrated or reproducible |
-| Face | Algorithm | **OpenCV YuNet** (`FaceDetectorYN`, ~230 KB ONNX model) | Deterministic and more robust than Haar on small faces like the DNI photo | Haar cascades: faster and bundled with OpenCV (no model file to ship), but miss small or tilted faces more often. LLM field: no extra code, but self-reported |
+| Face | Algorithm | **OpenCV YuNet** (`FaceDetectorYN`, ~230 KB ONNX model, 2026may export for OpenCV 5), minimum score **0.8**, run on the 1000 px image | Deterministic and more robust than Haar on small faces like the DNI photo. At 1000 px the photo stays within the 10–300 px that YuNet was trained for. OpenCV's default score (0.9) missed the synthetic blue DNI (0.89); 0.8 comes from five samples, so it is a starting point. The detector is stateful and fails under concurrent calls, so one instance is loaded at startup and protected by a lock (a detection took 8–20 ms on my machine) | Haar cascades: faster and bundled with OpenCV (no model file to ship), but miss small or tilted faces more often. LLM field: no extra code, but self-reported |
 | Check digit | Algorithm | Weighted modulo 11 over the 8 digits, pure function (ADR-11) | Detects reading errors (RF-VER-02). Not official: validated with real DNIs | Other community variants: fail on the RENIEC specimens (ADR-11) |
 | Checks | Pattern | List of `Check` objects with `evaluate(reading) -> CheckResult` | Open/closed: adding a check does not touch the score; each one is tested alone | Chained `if`s in one long method |
 | Status | Pattern | Pure function with explicit precedence: hard rule > low score > flags > verified | RF-VER-16; truth table easy to cover with tests and mutation | State machine: there are no transitions, it is a one-off decision |
@@ -336,7 +337,7 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 | :--- | :--- | :--- |
 | Invalid email, missing fields, invalid filter or page | 422 | `validation_error` (with the field) |
 | File > 5 MB | 413 | `file_too_large` |
-| Not JPG/PNG by signature | 415 | `unsupported_format` |
+| Not JPG/PNG by signature, damaged, over 25 megapixels or more elongated than 4:1 | 415 | `unsupported_format` |
 | Blurry image | 422 | `blurry_image` |
 | Not an identity document | 422 | `document_not_recognized` |
 | Unreadable DNI number | 422 | `unreadable_document_number` |
@@ -387,7 +388,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
 | A09 Logging | Traceability without leaks | Structured logs with correlation ID; masked DNI; no images |
-| File upload | Malicious files and decompression bombs | Cap on bytes read; signature; pixel limit before decoding; never written to disk |
+| File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; never written to disk |
 | LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^\d{8}$`, check digit `^\d$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
 | LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
 | Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention |

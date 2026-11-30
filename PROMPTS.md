@@ -674,6 +674,24 @@ Sí, T-11/T-12
 
 **Outcome:** Claude wrote integration tests first, with Testcontainers starting MySQL 8.4 and running the real Alembic migrations as a non-root user, then two raw-SQL revisions: `0001` with the four tables, their constraints and indexes, and `0002` with `sp_get_customer_emails` and the atomic `sp_register_attempt`. The rollback tests found a real bug in the design's pseudocode: in strict mode, an unknown enum value raises "Data truncated" with a warning-class SQLSTATE (`01000`), which `EXIT HANDLER FOR SQLEXCEPTION` does not catch. The error reached the caller without a rollback, the transaction stayed open, and the next call committed the half-recorded attempt. Claude reproduced it in isolation before fixing it: the handler now also catches `SQLWARNING`, rolls back, and re-raises warning-class conditions as errors. It also sets a strict `sql_mode` before creating the procedures, because a routine keeps the mode it was created with. I updated the technical design to 1.4. The `migrate` service of the compose applied both revisions on my local database.
 
+#### T-16 — Image adapter
+
+**Purpose:** validate the uploaded image by its content and measure its sharpness and whether it shows a face, before spending an AI call.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal, confirmame si las tareas que siguen el plan son T-16/T-17?
+```
+
+```text
+Empezar T-16
+```
+
+Claude asked me two questions before adding files to the public repository. I chose to download the YuNet model (official OpenCV Zoo, pinned commit, SHA-256 verified) and to use the RENIEC specimen as the face test image.
+
+**Outcome:** Claude first ran a throwaway probe to learn how OpenCV 5 behaves, then wrote the tests before each piece and watched them fail. The probe showed that OpenCV's default face score (0.9) misses my synthetic blue DNI (0.89), so the minimum is 0.8. It also led to a 4:1 proportion limit, because a 1 × N image passes the pixel limit but explodes when resized to 1000 px wide. The tests exposed three cases that would have ended in a 500: a truncated JPEG header (`OSError` in Pillow), a compressed metadata bomb in a PNG (`ValueError`) and two simultaneous submissions. Without a lock, the shared YuNet detector failed in 3 out of 3 runs. The sharpness test uses a value worked out by hand (one white pixel), and the peer review's case, a blurry DNI on a sharp, textured background, is rejected. Claude then made 12 deliberate changes to the adapter, one at a time. The tests caught 10. One of the other two exposed a weak resizing test, which was replaced. The other showed that a `cv2.error` handler had no test; it was never triggered by 5,000 corrupted files, so it was removed. Result: 41 new tests, 248 in total, 100% branch coverage, and the adapter also ran inside the Docker image as the non-root user.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
