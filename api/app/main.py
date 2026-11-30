@@ -11,6 +11,7 @@ from functools import partial
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from limits import RateLimitItemPerMinute
 
 from app.onboarding.adapters.mysql_repository import MySqlAttemptRepository
 from app.onboarding.adapters.opencv_image import OpenCvImageInspector
@@ -25,11 +26,18 @@ from app.shared.config import Settings, get_settings
 from app.shared.database import Database
 from app.shared.health import router as health_router
 from app.shared.problems import add_problem_handlers
+from app.shared.rate_limit import RateLimitMiddleware
 from app.shared.request_context import REQUEST_ID_HEADER, RequestContextMiddleware
 
 # `asyncio.to_thread` inspects and re-encodes the images. A 25 MP image takes about 170 MB, so
 # the default of up to 32 threads could exhaust the memory.
 _MAX_IMAGE_THREADS = 3
+
+# Per client IP (RNF-15).
+_RATE_LIMITS = {
+    ("POST", "/api/v1/verifications"): RateLimitItemPerMinute(10),
+    ("POST", "/api/v1/faq/questions"): RateLimitItemPerMinute(20),
+}
 
 
 def create_app(
@@ -71,6 +79,7 @@ def create_app(
         ),
     )
     # The last middleware added runs first, so every response, errors included, gets CORS headers.
+    app.add_middleware(RateLimitMiddleware, limits=_RATE_LIMITS)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

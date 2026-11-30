@@ -81,6 +81,27 @@ Gemini request. Use sample documents only, never a real person's DNI.
   OpenCV, with a recorded Gemini answer. The other tests use the fakes in
   `tests/onboarding/fakes.py`, so no test needs a key.
 
+## Rate limit
+
+Each client IP can send 10 submissions and 20 questions per minute (`_RATE_LIMITS` in
+`app/main.py`, indexed by method and path). The excess gets a `429` with `rate_limited` and
+`Retry-After`, before its body is read (`app/shared/rate_limit.py`). To limit another route, add
+it to `_RATE_LIMITS` and add `RATE_LIMITED_RESPONSES` to its `responses`.
+
+- Invalid requests also count; `GET`, preflight and rejected (`429`) requests do not.
+- The client IP is a single valid `X-Real-IP` (set by Railway's edge); otherwise, the
+  connection's IP. Anyone who reaches the API without going through that edge can forge it, so
+  check the IP before exposing the API through a TCP proxy or an internal proxy. Railway can also
+  change its headers.
+- The middleware never reads `X-Forwarded-For`. By default, Uvicorn only uses it for connections
+  from `127.0.0.1` and `::1`. Do not set `FORWARDED_ALLOW_IPS=*`: any client could then forge
+  the connection's IP.
+- IPv6 addresses are grouped by /64. The IP is never logged.
+- The counters are in memory. They restart with each deployment and only work with one process
+  and one replica. `limits` keeps an empty entry per IP and route until the restart.
+- It does not guarantee Gemini's quota for the whole application (15 requests per minute). That
+  case is a `503`.
+
 ## Errors and logs
 
 Every error is an RFC 9457 Problem Details response (`application/problem+json`) with a stable

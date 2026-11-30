@@ -15,12 +15,13 @@ const apiCodes = Object.values(apiSources).flatMap((source) =>
 
 describe('errorMessages', () => {
   it('finds the codes in the API source', () => {
-    expect(apiCodes).toEqual(expect.arrayContaining(['blurry_image', 'ai_unavailable']))
+    expect(apiCodes).toEqual(
+      expect.arrayContaining(['blurry_image', 'ai_unavailable', 'rate_limited']),
+    )
     expect(new Set(apiCodes).size).toBeGreaterThanOrEqual(11)
   })
 
-  // `rate_limited` is in the contract (technical design, section 6) and arrives with T-20.
-  it.each([...new Set([...apiCodes, 'rate_limited'])])('has a message for %s', (code) => {
+  it.each([...new Set(apiCodes)])('has a message for %s', (code) => {
     expect(Object.keys(errorMessages)).toContain(code)
     const { title, detail } = describeError(new ApiError('Error', { status: 400, code }))
 

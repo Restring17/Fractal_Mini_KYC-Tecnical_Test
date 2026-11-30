@@ -14,6 +14,7 @@
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved; `PROMPTS.md` structure added to T-10 |
 | 1.1 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Mockup moved forward: new T-32 before T-19 (Day 2–3); T-30 only adjusts and links it |
 | 1.2 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Peer review hardening (technical design 1.3): central-region sharpness in T-16, LLM01 controls in T-17, capture guidance in T-19, adversarial samples in T-26 |
+| 1.3 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-20 uses `limits` and `X-Real-IP` (technical design 1.10) |
 
 ---
 
@@ -93,7 +94,7 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 | [T-18](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/18) | `VerifyIdentity` use case + `mysql_repository` (recording) + `POST /api/v1/verifications` (multipart, read ≤ 5 MB, normalised email) | HU-01, HU-02 | RF-ONB-07, RF-ONB-09, RF-ONB-11, RF-REG-01–08, RES-07 | T-12, T-13, T-15, T-16, T-17 | 3 | pending |
 | [T-32](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/37) | **UI mockup** in Figma (high fidelity, read-only link), starting from the assignment's reference prototype (§3): customer form (desktop + 360 px), Verified / In review / Rejected result with the score breakdown (deterministic score per ADR-08, not "model %"), blurry-image error, operator table and detail; same colors and typography as Tailwind. Timebox: 2–3 h. FAQ widget left for T-30. Any AI design prompts go to `PROMPTS.md` | HU-01–04 | Assignment §6.3 and §8 | — | 2–3 | pending |
 | [T-19](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/19) | Onboarding UI: form, drag and drop, preview, client-side validation, progress with double-submit block, result card with breakdown, `code → message` map, capture guidance ("the DNI should fill the photo, on a plain background") | HU-01, HU-02 | RF-ONB-01–06, RF-REG-07, RNF-08, RNF-21 | T-06, T-32 | 3 | pending |
-| [T-20](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/20) | Rate limit with slowapi (10 submissions and 20 questions per minute per IP; IP = last `X-Forwarded-For` entry) | HU-02 | RNF-15 | T-18 | 4 | pending |
+| [T-20](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/20) | Rate limit with `limits` in an ASGI middleware (10 submissions and 20 questions per minute per IP; IP = a single valid `X-Real-IP`, otherwise the connection's) | HU-02 | RNF-15 | T-18 | 4 | pending |
 | [T-21](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/21) | SPs `sp_list_attempts` and `sp_get_attempt_detail` + `GET /verifications` and `GET /verifications/{publicId}` with parameter validation | HU-03, HU-04 | RF-OPE-01–10 (API) | T-12, T-13 | 4 | pending |
 | [T-22](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/22) | Operator UI: table (cards below 640 px), status filter, search, pagination, empty list, detail panel with other attempts | HU-03, HU-04 | RF-OPE-01–07, RF-OPE-09, RNF-06 | T-19, T-21 | 4 | pending |
 

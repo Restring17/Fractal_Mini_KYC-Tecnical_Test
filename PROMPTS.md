@@ -798,6 +798,58 @@ Three loading tests failed at first. The cause was the test environment: Node's 
 
 Claude wrote the main tests before the code, then made 29 deliberate changes to it. Five were not detected: four showed gaps in the tests, now closed, and the fifth showed that a `trim()` was unnecessary, so it was removed. The repeated run detected the remaining 28. Result: 68 more tests, 90 in total. The web image also ran in Docker with its CSP, the real API and MySQL, and a fake Gemini key: a blurry image got a `422` and a fake JPG a `415`, both before any call to Gemini, and there were no CSP warnings. The results were checked with simulated answers, so this task made no calls to Gemini. There was no horizontal scroll at 360, 768, 1024 or 1440 px.
 
+#### T-20 — Rate limit
+
+**Purpose:** limit the submissions and questions of each client IP, to protect the AI quota.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-20 (rate limit).
+```
+
+Claude proposed two changes to the approved design: `limits` instead of slowapi, and `X-Real-IP` instead of the last `X-Forwarded-For` entry. Before deciding, I sent the second one to Gemini in Deep Research mode. The text is from Claude's proposal, without its links, and I added the last sentence:
+
+```text
+Usar X-Real-IP, en vez de la última entrada de X-Forwarded-For
+
+* Documentación: la página de especificaciones de Railway solo menciona X-Real-IP para la IP del cliente.
+* X-Forwarded-For: el personal de Railway se contradice: en marzo dijo que su proxy añade la IP a la lista y en junio, que elimina lo que manda el cliente. En ambos casos dice que la IP real es la primera. En el hilo de marzo, un usuario vio la IP de Fastly (CDN) en la última, así que varias personas podrían compartir el mismo límite.
+* Riesgo de X-Real-IP: en ese mismo caso también traía la IP de Fastly. Railway lo reconoció como un error y prometió corregirlo. El 26 de marzo dio por resuelto otro fallo con IP de Fastly, pero no encontré confirmación de que fuera el mismo. En junio volvió a decir que contiene la IP del cliente, sin explicar el caso de ese hilo. Tampoco encontré pruebas de si se puede falsificar, así que hay que comprobarlo en producción.
+
+Investiga esto de manera exhaustiva
+```
+
+To Claude Code:
+
+```text
+Antes de decidir, que suena bastante bien. Pedi una investigacion profundo a gemini, revisa que te parece lo que encontro
+/home/restring/Documentos/Obsidian/RestringVault/00 Inicio/Diario/Investigacion GEMINI Railway.md
+```
+
+```text
+[https://station.railway.com/questions/edge-pop-iad1-forwards-railway-s-own-inf-182552e5](https://station.railway.com/questions/edge-pop-iad1-forwards-railway-s-own-inf-182552e5) [Gemini's description of the thread, summarised because it names a forum user and quotes IP addresses: in late November 2026, the user saw different IPs in `bru1` and `iad1`.]
+Ahi esta el link exacto que medio gemini.
+```
+
+```text
+Si, apruebo y ahora te paso el prompt pero mejor cerramos sesion
+```
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí"). El diseño de T-20 ya está aprobado: escribe el documento breve y el plan, y empieza por los tests. Este es el prompt exacto que le di a Gemini para la investigación de Railway, para PROMPTS.md:
+
+[The Gemini prompt above.]
+
+Enviado a gemini con el modo deep researh
+```
+
+**Outcome:** I approved both changes. Claude read slowapi 0.1.10: its decorator checks the limit after FastAPI has read and validated the form (up to 5 MB), and its middleware's default limits do not distinguish 10 from 20 per route. `limits`, the library slowapi uses internally, now runs in a small ASGI middleware that rejects the excess before reading its body. Gemini also recommended `X-Real-IP`, but Claude found errors in its research: it kept slowapi, got the behaviour of two of its functions wrong, said that Uvicorn's `--proxy-headers` had to stay off (it is on by default), called the original plan "broken in production" without any measurement of our API, and said that there were no independent tests of forged headers, although Claude found two projects that had tried them. Claude, in turn, doubted the source of the `iad1` case until I sent the link: the thread exists and its data matches. That thread reports a Railway IP in `X-Real-IP`, and its cause is not confirmed, so this choice has to be checked on our deployment.
+
+Claude wrote a short design and a plan, and then the tests. Of the first 37, 35 failed because there was no limit yet. The other two check that different clients are not blocked together, so they passed from the start. While writing the design, Claude found that grouping IPv6 addresses by /64 would put every IPv4-mapped address (`::ffff:a.b.c.d`) in the same group, so these now count as IPv4. After the tests passed, it reviewed its code and found a bug that they missed: for a local connection, Uvicorn takes the IP from `X-Forwarded-For`, whatever it says, and an invalid value caused a `500`. A new test failed for that reason before the fix.
+
+Claude made 37 deliberate changes to the code, and 35 were detected. One showed that two routes with the same limit could share a counter if the path were removed from the key, and a new test now covers it. The other behaves the same: it takes the last value of a list that always has one. The repeated run detected the other 36. Result: 39 new tests, 456 in total, 100% branch coverage. With a real Uvicorn server and a 5 MB file that is not an image, the first 10 submissions got a `415` and the 11th a `429`, although each one had a different `X-Forwarded-For`. `curl` received the `429` without uploading the whole file or any connection error, and the test IPs were not in the log. This task made no calls to Gemini. **Not checked yet:** which `X-Real-IP` the API receives on Railway. I will check it after the deployment.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
