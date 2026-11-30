@@ -18,6 +18,9 @@ HTMLDialogElement.prototype.close = function () {
   this.dispatchEvent(new Event('close'))
 }
 
+// jsdom has no layout, so it does not implement scrolling.
+Element.prototype.scrollIntoView = () => undefined
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' })
   // Node's `fetch` cannot send a jsdom `File` inside a form: it arrives empty and the request is

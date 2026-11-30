@@ -43,6 +43,11 @@ export function apiUrl(path: string): string {
 
 type Parse<T> = (body: unknown) => T
 
+/** Plain headers only, so that `Accept` can be added to them. */
+interface JsonRequestInit extends RequestInit {
+  headers?: Record<string, string>
+}
+
 /**
  * Typed `fetch`: returns the parsed JSON body, validated by `parse`.
  * `acceptedStatuses` lets a caller treat a non-2xx answer as data (for example, `/health` → 503).
@@ -60,15 +65,33 @@ export function postForm<T>(path: string, body: FormData, parse: Parse<T>): Prom
   return requestJson(path, parse, { method: 'POST', body })
 }
 
+/** Sends `body` as JSON. From another origin, the browser asks with a CORS preflight first. */
+export function postJson<T>(
+  path: string,
+  body: unknown,
+  parse: Parse<T>,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<T> {
+  return requestJson(path, parse, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+  })
+}
+
 async function requestJson<T>(
   path: string,
   parse: Parse<T>,
-  init: RequestInit,
+  init: JsonRequestInit,
   acceptedStatuses: number[] = [],
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(apiUrl(path), { ...init, headers: { Accept: 'application/json' } })
+    response = await fetch(apiUrl(path), {
+      ...init,
+      headers: { ...init.headers, Accept: 'application/json' },
+    })
   } catch (error) {
     // A cancelled query (TanStack Query aborts on unmount) is not a network failure.
     if (init.signal?.aborted) throw error

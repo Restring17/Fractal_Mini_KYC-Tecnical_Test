@@ -1,4 +1,5 @@
 import { ApiError } from '../../shared/api/http-client'
+import { retryText } from '../../shared/api/retry-text'
 
 interface ErrorMessage {
   title: string
@@ -87,9 +88,4 @@ export function describeError(error: unknown): ErrorMessage {
   const message = errorMessages[code] ?? unknownError
   if (!temporaryCodes.has(code)) return message
   return { ...message, detail: `${retryText(error.retryAfterSeconds)} ${message.detail}` }
-}
-
-function retryText(seconds: number | null): string {
-  if (seconds === null) return 'Vuelve a intentarlo en unos minutos.'
-  return `Vuelve a intentarlo en ${String(seconds)} ${seconds === 1 ? 'segundo' : 'segundos'}.`
 }
