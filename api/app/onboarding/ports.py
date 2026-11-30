@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from app.onboarding.domain.models import ImageAnalysis
+from app.onboarding.domain.models import ExtractedDocument, ImageAnalysis
 
 
 class ImageInspector(Protocol):
@@ -16,5 +16,19 @@ class ImageInspector(Protocol):
         Raises:
             UnsupportedImageError: not a JPEG or PNG that can be processed safely.
             BlurryImageError: sharpness below the configured minimum.
+        """
+        ...
+
+
+class DocumentExtractor(Protocol):
+    """Reads the fields of a DNI. It only receives the image: never the email."""
+
+    async def extract(self, content: bytes) -> ExtractedDocument:
+        """Read the document in an image already accepted by `ImageInspector`.
+
+        Raises:
+            DocumentNotRecognizedError: not the front of a Peruvian DNI.
+            UnreadableDocumentNumberError: the DNI number could not be read.
+            ExtractionUnavailableError: the service failed, timed out or gave an invalid answer.
         """
         ...

@@ -150,3 +150,40 @@ def test_equal_thresholds_are_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert settings.score_reject == settings.score_verify == 70
     assert settings.sharpness_min == settings.sharpness_optimal == 100.0
+
+
+EXTRACTION_VARIABLES = ("OCR_PROVIDER", "GEMINI_API_KEY", "GEMINI_MODEL")
+
+
+def test_extraction_defaults_to_gemini_without_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in EXTRACTION_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings()
+
+    assert settings.ocr_provider == "gemini"
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
+    assert settings.gemini_api_key.get_secret_value() == ""
+
+
+def test_extraction_settings_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "k3y")
+    monkeypatch.setenv("GEMINI_MODEL", "another-model")
+
+    settings = Settings()
+
+    assert settings.gemini_model == "another-model"
+    assert settings.gemini_api_key.get_secret_value() == "k3y"
+    assert "k3y" not in repr(settings)
+
+
+@pytest.mark.parametrize(("name", "value"), [("OCR_PROVIDER", "unknown"), ("GEMINI_MODEL", "")])
+def test_invalid_extraction_settings_fail_fast(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError):
+        Settings()

@@ -7,6 +7,8 @@ dependencies = [
     "alembic>=1.20.1",
     "cryptography>=50.0.2",
     "fastapi>=0.165.0",
+    "google-genai>=3.6.1",
+    "httpx2>=2.16.2",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
     "pillow>=13.0.0",
@@ -75,7 +77,7 @@ include_external_packages = true
 name = "The onboarding domain is pure: no web framework, database driver, AI SDK or image library"
 type = "forbidden"
 source_modules = ["app.onboarding.domain"]
-forbidden_modules = ["fastapi", "starlette", "aiomysql", "pymysql", "google", "cv2", "PIL"]
+forbidden_modules = ["fastapi", "starlette", "aiomysql", "pymysql", "google", "httpx2", "cv2", "PIL"]
 
 [[tool.importlinter.contracts]]
 name = "Features do not import each other"

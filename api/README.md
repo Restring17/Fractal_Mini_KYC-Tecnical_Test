@@ -54,6 +54,16 @@ startup downloads anything. SHA-256:
 When the model loads, OpenCV 5 logs a harmless `setPreferableTarget` warning.
 The image tests use a public RENIEC specimen, not a real person's document.
 
+## Document extraction
+
+`OCR_PROVIDER` selects the extractor (only `gemini` for now) in
+`app/onboarding/adapters/providers.py`. Gemini needs `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to
+`gemini-3.5-flash-lite`. The prompt is in `app/onboarding/adapters/prompts/dni_extraction.txt`.
+
+The tests use the real SDK on a fake HTTP transport, so they need neither network nor a key. Their
+answers in `tests/onboarding/adapters/recordings/` were recorded from the API with the specimens
+and a plain image. `responseId` and `thoughtSignature` were removed.
+
 ## Docker
 
 `Dockerfile` builds a slim, non-root image with the locked dependencies (no dev tools). The same

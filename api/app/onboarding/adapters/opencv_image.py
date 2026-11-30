@@ -6,10 +6,10 @@ from threading import Lock
 from typing import cast
 
 import cv2
-import numpy as np
 from cv2.typing import MatLike
 from PIL import Image
 
+from app.onboarding.adapters.decoding import decode_image
 from app.onboarding.domain.errors import BlurryImageError, UnsupportedImageError
 from app.onboarding.domain.models import ImageAnalysis
 
@@ -40,7 +40,7 @@ class OpenCvImageInspector:
 
     def inspect(self, content: bytes) -> ImageAnalysis:
         _check_size(*_read_size(content))
-        image = _resize(_decode(content))
+        image = _resize(decode_image(content))
         sharpness = _measure_sharpness(image)
         if sharpness < self._min_sharpness:
             raise BlurryImageError("The image is too blurry")
@@ -74,14 +74,6 @@ def _check_size(width: int, height: int) -> None:
         raise UnsupportedImageError("The image has too many pixels")
     if max(width, height) > _MAX_ASPECT_RATIO * min(width, height):
         raise UnsupportedImageError("The image is too elongated")
-
-
-def _decode(content: bytes) -> MatLike:
-    """Decode to 8-bit BGR, applying the EXIF orientation."""
-    image = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
-    if image is None:
-        raise UnsupportedImageError("The image could not be decoded")
-    return image
 
 
 def _resize(image: MatLike) -> MatLike:
