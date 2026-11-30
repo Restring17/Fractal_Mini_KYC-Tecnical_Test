@@ -41,10 +41,14 @@ Security headers live in `nginx/security-headers.inc.template`.
 src/
 ├── app/        # router, providers, layout, not-found page
 ├── features/   # onboarding (customer), operator; faq-chat arrives with T-25
-└── shared/     # typed HTTP client, API calls, UI components
+└── shared/     # typed HTTP client, zod setup, UI components, verification (schema and labels)
 ```
 
 ## Tooling notes
 
 - TypeScript is pinned to 6.0: `typescript-eslint` does not support TypeScript 7 yet.
 - ESLint is pinned to 9: `eslint-plugin-jsx-a11y` does not support ESLint 10 yet.
+- Import zod from `src/shared/zod.ts`: it turns off `new Function`, which the CSP blocks.
+- `error-messages.test.ts` reads the error codes from `../api/app`, so it needs the whole repository.
+- In tests, MSW gets form submissions without their body: Node's `fetch` cannot send a jsdom
+  `File` inside a form. `api.test.ts` checks the form.
