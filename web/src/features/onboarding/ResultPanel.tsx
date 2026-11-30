@@ -2,8 +2,8 @@ import { Check, Info, LoaderCircle, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Button } from '../../shared/ui/Button'
+import { ExtractedData } from '../../shared/verification/ExtractedData'
 import { FlagList } from '../../shared/verification/FlagList'
-import { formatDate, formatDateTime } from '../../shared/verification/format'
 import { reasonLabels } from '../../shared/verification/labels'
 import type { Verification } from '../../shared/verification/schema'
 import { ScoreBreakdown } from '../../shared/verification/ScoreBreakdown'
@@ -92,15 +92,7 @@ interface VerificationPanelProps {
 }
 
 export function VerificationPanel({ verification, preview }: VerificationPanelProps) {
-  const { status, reason, score, checks, flags, document, createdAt } = verification
-  const fields: [label: string, value: string | null][] = [
-    ['Nombre completo', document.fullName === '' ? null : document.fullName],
-    ['N.º de DNI', document.dni],
-    ['Dígito verificador', document.checkDigit],
-    ['Fecha de nacimiento', document.birthDate && formatDate(document.birthDate)],
-    ['Fecha de vencimiento', document.expiryDate && formatDate(document.expiryDate)],
-    ['Registrado', formatDateTime(createdAt)],
-  ]
+  const { status, reason, score, checks, flags } = verification
   return (
     <Panel>
       <div className="space-y-2">
@@ -112,19 +104,7 @@ export function VerificationPanel({ verification, preview }: VerificationPanelPr
       </div>
       <div className="flex flex-col gap-6 @xl:flex-row">
         {preview && <DocumentPreview file={preview} />}
-        <dl className="min-w-0 flex-1 text-sm">
-          {fields.map(([label, value]) => (
-            <div
-              key={label}
-              className="flex items-center justify-between gap-4 border-b border-slate-200 py-2"
-            >
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="min-w-0 text-right font-semibold wrap-break-word">
-                {value ?? 'No se pudo leer'}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ExtractedData verification={verification} />
       </div>
       <ScoreBreakdown score={score} checks={checks} />
       <FlagList flags={flags} />

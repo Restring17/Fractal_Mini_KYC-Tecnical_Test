@@ -921,7 +921,31 @@ The first version of the search compared both columns with an `OR`. Claude had n
 
 Claude made 56 deliberate changes to the code, and the tests detected all of them. In the new session, it reviewed the whole diff and found no bugs in the code. It then tried five changes that were not in the first list, and three were not detected. The most important one took the customer from another attempt, so the detail would have shown **another customer's attempts**. The code was right, but the test always opened an attempt of the first customer. The second looked up the ID by its beginning; the API never sends a partial ID, because it validates the UUID. I kept the two stronger tests that Claude wrote for them, and both changes are now detected. So are the four earlier changes to the list of other attempts, repeated because their test had changed. The third removes the strict `sql_mode` from the migration. Claude ran that migration on its own without it, and the mode was the same, because it is the default in MySQL 8.4. It stays for servers with another default, as in T-12. Final result: 60 of 61 detected. Claude also found that one of the three log tests could not fail: it looked for an email, but the `@` is encoded in the URL. With the query added to the log, only the other two failed; now all three do.
 
-The review was done by the same AI model in a new session, so it was not an independent review. Result: 96 more tests, 552 in total, 100% branch coverage, and 191 of 194 mutants killed by mutmut (the same 3 equivalent ones). With a real Uvicorn server and MySQL, the list, the search, the detail, the `404` and the `422` worked, and the search was not in the log. This task made no calls to Gemini. **Not checked:** whether Railway's own logs keep the search, which carries a DNI or an email in the URL (technical design, section 8).
+The review was done by the same AI model in a new session, so it was not an independent review. Result: 96 more tests, 552 in total, 100% branch coverage, and 191 of 194 mutants killed by mutmut (the same 3 equivalent ones). With a real Uvicorn server and MySQL, the list, the search, the detail, the `404` and the `422` worked, and the search was not in the log. This task made no calls to Gemini. The search carries a DNI or an email in the URL (technical design, section 8). In Railway's HTTP logs, the list view and the one search entry I opened show the path without the query string. I have not checked what Railway stores internally.
+
+#### T-22 — Operator UI
+
+**Purpose:** build the operator view from the approved Figma mockup and the T-21 API.
+
+To Claude Code, together with the detail of one request from Railway's HTTP logs (omitted, because it includes my IP address):
+
+```text
+Ya ultima revision y pasamos a T-22
+```
+
+In a new session, Claude read the two operator screens of the mockup through the Figma connector and compared three places for the filters and the open attempt: memory, the attempt in the route, and everything in the page's URL. It recommended memory, and I approved its design:
+
+```text
+Sí, apruebo
+```
+
+**Outcome:** the filters, the page and the open attempt stay in memory, so a DNI or an email never reaches the page's URL, the browser history or the web server's log. I accepted the limits: a reload loses the filters, and Back leaves the view instead of closing the detail. The API request still carries the search in its URL (technical design, section 8). The query cache drops the data when it is not on screen. While another page loads, the previous rows stay dimmed, but rows from other filters are never kept. The customer's error messages say whether something was recorded, which makes no sense for a query, so the operator view has its own. The detail is a native modal `<dialog>`, and both views now share the list of extracted data.
+
+Differences from the mockup: there is a **Buscar** button, because the API only accepts a whole DNI or email and searching while typing would end in `422` errors; the placeholder is shorter, because it was cut off at 360 px; and below 1280 px the email goes under the name. At first this happened below 1024 px, but at that width the email column was too narrow. The mockup had no cards, empty list, loading or error states, or other attempts, so Claude built them in the same style.
+
+Claude wrote each piece's tests before its code. The 30 tests of the queries, the search and the messages could not run, because the modules did not exist; the 21 for the list and the 10 for the detail failed. It then made 56 deliberate changes to the code, in a copy outside the repository, and the tests detected 49. Three of the other seven showed gaps: the focus after an invalid search, the same search sent from page 2, and the empty list with only a search. Two new cases and one stronger test now cover them, and all three are detected. One showed that `staleTime: 0` was unnecessary next to `gcTime: 0`, so it was removed; removing `gcTime` is still detected. Two only change styles. The last one removes the scroll back to the top when another attempt opens. jsdom has no layout, so Claude checked that in the browser. The other changes were not repeated after these edits.
+
+Result: 63 more tests, 153 in total, 98.72% branch coverage, with lint, types and build clean. In the desktop app's built-in browser, with a simulated API and made-up data, there was no horizontal scroll at 360, 640, 768, 1024, 1280 or 1440 px. The 640 and 768 px widths were measured before the email change, which does not affect them, and 1440 px before the placeholder change. With the keyboard, Enter opened the detail, the focus went to its title and was still inside after five Tab presses, and Escape returned it to the attempt. jsdom has no modal dialogs, so the tests cannot check this. This task made no calls to Gemini. **Not checked:** the view with the real API or in Docker with its CSP, other browsers (the button that covers each table row depends on `position: relative` in a `<tr>`), a real phone, and an automated accessibility audit (T-27).
 
 ## 3. Where I pushed back on the AI
 
