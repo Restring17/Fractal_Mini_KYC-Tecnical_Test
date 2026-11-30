@@ -24,6 +24,7 @@ from app.shared.problems import (
     problem_response,
     problem_responses,
 )
+from app.shared.rate_limit import RATE_LIMITED_RESPONSES
 
 _logger = logging.getLogger(__name__)
 
@@ -64,7 +65,8 @@ def get_verify_identity(request: Request) -> VerifyIdentity:
     summary="Verify an identity document",
     responses=problem_responses(
         REQUEST_ERROR, VALIDATION_ERROR, *_PROBLEMS.values(), INTERNAL_ERROR
-    ),
+    )
+    | RATE_LIMITED_RESPONSES,
 )
 async def create_verification(
     email: Annotated[Email, Form(description="Contact email, trimmed and lower-cased.")],

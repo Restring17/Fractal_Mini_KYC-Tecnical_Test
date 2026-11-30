@@ -354,7 +354,7 @@ async def test_openapi_documents_the_contract(client: httpx.AsyncClient) -> None
     schema = (await client.get("/openapi.json")).json()
 
     responses = schema["paths"][URL]["post"]["responses"]
-    assert set(responses) == {"201", "400", "413", "415", "422", "500", "503"}
+    assert set(responses) == {"201", "400", "413", "415", "422", "429", "500", "503"}
     codes = {
         name
         for status, response in responses.items()
@@ -369,6 +369,7 @@ async def test_openapi_documents_the_contract(client: httpx.AsyncClient) -> None
         "blurry_image",
         "document_not_recognized",
         "unreadable_document_number",
+        "rate_limited",
         "internal_error",
         "ai_unavailable",
     }
@@ -380,6 +381,8 @@ async def test_openapi_documents_the_contract(client: httpx.AsyncClient) -> None
             for code, example in content["examples"].items():
                 assert example["value"]["code"] == code
                 assert example["value"]["status"] == int(status)
+    retry_after = responses["429"]["headers"]["Retry-After"]
+    assert retry_after["schema"] == {"type": "integer", "minimum": 1}
     validation = responses["422"]["content"]["application/problem+json"]["examples"]
     assert validation["validation_error"]["value"]["errors"][0]["field"] == "email"
     assert "errors" not in validation["blurry_image"]["value"]
