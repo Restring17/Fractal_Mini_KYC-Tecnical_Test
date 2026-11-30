@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.8 · **Status:** approved
+**Version:** 1.9 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -21,6 +21,7 @@
 | 1.6 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-17: prompt v0.3 (system instruction, no document format), 256 output tokens and `MINIMAL` thinking; 15 s limit on the whole model call and no retries; patterns use `[0-9]` because `\d` also matches other alphabets; 74 characters per name part, to fit `VARCHAR(150)`; image metadata removed before sending; no personal data in extraction errors |
 | 1.7 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-13: `requestId` in every error; codes for framework errors (`method_not_allowed`, `request_error`); unexpected errors handled by a middleware inside CORS; JSON logs without exception messages or query strings, masked in the formatter |
 | 1.8 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-18: upload limit in a route class and uploads kept in memory; strict email format; the attempt date is the day in Lima; 5 s limit on database operations; at most 3 threads for image work; `Retry-After: 30` |
+| 1.9 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-19: Figma tokens, self-hosted Montserrat and Lucide icons; API answers validated with zod, without `new Function` because of the CSP; a test reads the API source and fails if a `code` has no Spanish message; `shared/verification` holds what both views show |
 
 ---
 
@@ -87,7 +88,8 @@ web/src/
 │   ├── onboarding/ # form, drag & drop, preview, result card with breakdown
 │   ├── operator/   # paginated table, filters, search, detail panel
 │   └── faq-chat/   # assistant widget with cited sources
-└── shared/         # HTTP client (typed fetch), API types, accessible UI components
+└── shared/         # HTTP client (typed fetch), accessible UI components
+    └── verification/ # API schema, labels, status badge, score breakdown, flags (both views)
 ```
 
 | Component | Responsibility | Requirements |
@@ -128,7 +130,7 @@ Exact versions are pinned in the lockfiles (`uv.lock`, `package-lock.json`); mai
 | Image | OpenCV (headless) · Pillow (format detection and pixel limit only) | Deterministic sharpness and face detection in-process | External vision service |
 | AI/OCR | Google Gen AI SDK · Flash model via `GEMINI_MODEL` · embeddings via `GEMINI_EMBEDDING_MODEL` | Structured output with a schema; one provider for OCR, chat and embeddings (ADR-04) | Rekognition, Azure AI, Tesseract (ADR-04) |
 | Data access | `aiomysql` (async pool) calling only SPs · Alembic with raw SQL for migrations | Persistence is SPs (RES-04), so a thin driver is the most direct path; migrations versioned and repeatable | SQLAlchemy (ORM or Core): can also call SPs and Alembic already depends on it, but its main value (mapping and query building) is unused when every query is an SP |
-| Frontend | React 19 · Vite · strict TypeScript · Tailwind CSS · React Router · TanStack Query · react-hook-form + zod | Light SPA; caching and loading/error states solved; client-side validation (ADR-02) | Angular (ADR-02) |
+| Frontend | React 19 · Vite · strict TypeScript · Tailwind CSS · React Router · TanStack Query · react-hook-form + zod · Lucide icons · Montserrat (self-hosted, so the CSP needs no other origin) | Light SPA; caching and loading/error states solved; client-side validation (ADR-02) | Angular (ADR-02) |
 | Database | MySQL 8.4 LTS (InnoDB, utf8mb4) | Imposed choice between MySQL and SQL Server; Railway offers it managed (ADR-03) | SQL Server (ADR-03); PostgreSQL not allowed (RES-03) |
 | Tests | pytest · pytest-cov (branches) · mutmut (`onboarding/domain` only) · Testcontainers MySQL for the SPs · Vitest + Testing Library + MSW | RNF-19–21 | Playwright E2E: does not fit in 5 days |
 | Rate limit | slowapi (in memory, single instance) | RNF-15 | Redis-backed limits: required as soon as there is more than one replica; not needed with one |

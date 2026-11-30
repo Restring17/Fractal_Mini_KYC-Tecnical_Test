@@ -6,7 +6,7 @@ export function NotFoundPage() {
       <h1 id="not-found-title" className="text-2xl font-semibold text-slate-900">
         Página no encontrada
       </h1>
-      <Link to="/" className="text-blue-700 underline">
+      <Link to="/" className="text-brand underline">
         Volver al inicio
       </Link>
     </section>

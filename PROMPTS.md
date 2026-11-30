@@ -738,6 +738,14 @@ Fusionado, se seguiría con T-18. Si salen los logs en json
 
 Claude then made 35 deliberate changes to the code. The first run was not valid for most of them: the unmodified copy already failed, because of a pytest option in Claude's script, so any change looked detected. With that fixed and the starting point checked, the repeated run and the rest of the first one left five changes undetected. Three showed gaps in the tests, now closed: the fixed "today" was the real date, the OpenAPI example of a validation error was not checked, and the lock test did not check when the timeout fired. Claude first took the fourth, the rounding of the sharpness, for unnecessary code and removed it. Four new test warnings showed that MySQL then warns on every attempt, so it restored the rounding and made the test fail on that warning. The fifth, sending `true` instead of `1` in the checks JSON, behaves the same in MySQL 8.4. Result: 65 more tests, 417 in total, 100% branch coverage. The Docker image also ran with MySQL on a network without internet access: the API answered each error with its code, including `503` with `Retry-After` when Gemini could not be reached. With ten simultaneous 25-megapixel images, all rejected as blurry, memory peaked at 534 MB, including the test client.
 
+After the merge, to authorise one real request in production:
+
+```text
+lee el traspaso Fractal y antes que sigamos con T-32. Te doy el OK para probar la peticion con Gemini
+```
+
+**Outcome:** Claude sent a single request to the deployed API, without retries, with a RENIEC specimen (not a real person's DNI) and a test email. The API answered `201` in 1.9 s: `VERIFIED`, 100 points (35 + 30 + 20 + 15) and no flags. The name, DNI number, check digit and dates matched the expected values, and CORS worked. This showed that the Gemini key in Railway is valid. The other statuses and the Gemini errors were not tested in production. The request left an attempt in the production database, so, according to the code, sending the same specimen with another email will end in review because of the `EMAIL_MISMATCH` flag.
+
 #### T-32 — UI mockup
 
 **Purpose:** agree on the design and draw the high-fidelity mockup in Figma before the onboarding UI (T-19).
@@ -771,6 +779,24 @@ Tengo el enlace de solo lectura y todo. Apruebo los cambios
 **Outcome:** I approved a two-panel layout based on Fractal's reference; Claude had ruled out a step-by-step flow and a single column on desktop. From Gemini's answer we kept the wide search box, compact rows, the side panel, Auto Layout and Lucide, with no sidebar or KPI cards. Claude corrected the rest: the shadcn/ui screenshot was already in light mode, the status is "In review" because the operator does not approve or reject, and the FAQ widget belongs to T-30. The 360 px form and the blurry image error were missing. The reference's "OCR confidence" became the reading score with its breakdown (ADR-08). White text on the logo blue (`#0B85C3`) has a contrast of 4.07:1, below the 4.5:1 that WCAG AA asks for normal text, so buttons and links use `#0A6FA6` (5.47:1). Orange appears only in the logo.
 
 Claude first checked that it could write to Figma, then drew eight editable screens: the form (desktop and 360 px), Verified (100), In review (65), Rejected (45), the blurry image error, the operator table and the attempt detail. The other colours come from the installed Tailwind 4 palette, and the font is Montserrat, which T-19 will add to the web app. The statuses and reasons follow the domain code: the 65-point attempt is in review because it has a flag (`FLAGGED`), and that flag is `CHECK_DIGIT_MISMATCH`. The document preview is an illustration, not a real DNI. In the first version of the detail screen, the overlay hid the table because it had lost its transparency; Claude saw it in a screenshot and fixed it. A script found no text outside its container, only Montserrat in the text, and colour variables on every solid fill. The text and background pairs that were measured reach at least 4.5:1, but not every pair was measured. I approved the result. The mockup does not include the upload progress or the result at 360 px, which T-19 has to solve.
+
+#### T-19 — Onboarding UI
+
+**Purpose:** build the customer view from the approved Figma mockup.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí"), revisa el CI de develop y empecemos T-19 a partir del mockup de Figma. En prompts si añade la autorizacion de T-18 de Gemini. Y ya cree el link del figma y verifique que se ejecute sin cuenta
+```
+
+**Outcome:** Claude read the mockup through the Figma connector. At 1440 px, the panel and form sizes it measured for the empty form, the In review result and the blurry image error match the mockup. The mockup had no progress state, no result at 360 px and no view of an attached image before it is sent, so Claude built them with the same pieces. Two icons, `circle-check` and `flag`, are drawn differently in the current Lucide package; the app uses the package and the mockup will be adjusted in T-30. The API status from T-06 is not in the mockup, so it moved from the header to a footer.
+
+Decisions: the native file input covers the whole upload area, so the keyboard and screen readers work without extra code; a guard blocks a second submission before React disables the button; TanStack Query does not hold the photo to send it later when there is no connection, or keep it after leaving the view; the result takes the focus, because it is below the form on a phone; and after a `500` or a lost connection, the message does not say that nothing was recorded, because that is not known. zod tests `new Function` by default, which our CSP blocks, so it is turned off. A test reads the error codes from the API source and fails if one has no Spanish message.
+
+Three loading tests failed at first. The cause was the test environment: Node's `fetch` cannot send a jsdom `File` inside a form, so the request was cut and the other tests passed only because the mock answered sooner. The mock now gets the request without its body, and a separate test checks the form. Claude also suspected that its zod import made the bundle larger. It measured it, found no difference and undid the change: the new weight is zod and react-hook-form.
+
+Claude wrote the main tests before the code, then made 29 deliberate changes to it. Five were not detected: four showed gaps in the tests, now closed, and the fifth showed that a `trim()` was unnecessary, so it was removed. The repeated run detected the remaining 28. Result: 68 more tests, 90 in total. The web image also ran in Docker with its CSP, the real API and MySQL, and a fake Gemini key: a blurry image got a `422` and a fake JPG a `415`, both before any call to Gemini, and there were no CSP warnings. The results were checked with simulated answers, so this task made no calls to Gemini. There was no horizontal scroll at 360, 768, 1024 or 1440 px.
 
 ## 3. Where I pushed back on the AI
 

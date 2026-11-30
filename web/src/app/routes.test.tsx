@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -45,5 +45,15 @@ describe('routes', () => {
       'href',
       '#main',
     )
+  })
+
+  it('shows the brand in the header and the API status in the footer', async () => {
+    renderApp('/')
+
+    const header = within(await screen.findByRole('banner'))
+    expect(header.getByRole('img', { name: 'Fractal' })).toBeInTheDocument()
+    expect(header.getByText('Onboarding Digital · KYC')).toBeInTheDocument()
+    expect(header.queryByRole('status')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('contentinfo')).getByRole('status')).toBeInTheDocument()
   })
 })
