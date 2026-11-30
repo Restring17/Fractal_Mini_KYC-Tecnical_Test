@@ -12,6 +12,7 @@ from app.main import create_app
 from app.shared.config import Settings
 from app.shared.database import Database
 from app.shared.rate_limit import RateLimitMiddleware
+from tests.faq_chat.fakes import FakeAssistant
 from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
 
@@ -21,7 +22,7 @@ QUESTIONS = "/api/v1/faq/questions"
 CONNECTION_IP = "192.0.2.10"
 CLIENT_IP = "203.0.113.1"
 OTHER_IP = "203.0.113.2"
-# An empty submission: it counts, but reaches neither the image adapter nor the AI.
+# An empty submission or question: it counts, but reaches neither the image adapter nor the AI.
 INVALID = 422
 
 Headers = Sequence[tuple[str, str]]
@@ -44,16 +45,12 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 def _create_app() -> FastAPI:
-    app = create_app(
-        Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()), FakeExtractor()
+    return create_app(
+        Settings(allowed_origins=(ORIGIN,)),
+        cast(Database, FakeDatabase()),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
     )
-
-    # Replace with the real endpoint in T-24.
-    @app.post(QUESTIONS)
-    async def ask() -> None:  # pyright: ignore[reportUnusedFunction]
-        return None
-
-    return app
 
 
 @pytest.fixture
@@ -91,15 +88,11 @@ async def _use_up(
         assert response.status_code == INVALID
 
 
-@pytest.mark.parametrize(
-    ("path", "limit", "accepted"), [(SUBMISSIONS, 10, INVALID), (QUESTIONS, 20, 200)]
-)
-async def test_the_request_after_the_limit_is_rejected(
-    app: FastAPI, path: str, limit: int, accepted: int
-) -> None:
+@pytest.mark.parametrize(("path", "limit"), [(SUBMISSIONS, 10), (QUESTIONS, 20)])
+async def test_the_request_after_the_limit_is_rejected(app: FastAPI, path: str, limit: int) -> None:
     statuses = [(await _post(app, path=path)).status_code for _ in range(limit + 1)]
 
-    assert statuses == [accepted] * limit + [429]
+    assert statuses == [INVALID] * limit + [429]
 
 
 async def test_each_client_has_its_own_limit(app: FastAPI) -> None:
@@ -113,7 +106,7 @@ async def test_each_route_has_its_own_limit(app: FastAPI) -> None:
     await _use_up(app)
 
     assert (await _post(app)).status_code == 429
-    assert (await _post(app, path=QUESTIONS)).status_code == 200
+    assert (await _post(app, path=QUESTIONS)).status_code == INVALID
 
 
 async def test_routes_with_the_same_limit_do_not_share_it(clock: Clock) -> None:

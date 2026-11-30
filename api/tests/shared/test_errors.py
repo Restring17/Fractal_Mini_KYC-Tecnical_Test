@@ -13,6 +13,7 @@ from app.main import create_app
 from app.shared.config import Settings
 from app.shared.database import Database
 from app.shared.logs import request_id_var
+from tests.faq_chat.fakes import FakeAssistant
 from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
 
@@ -64,7 +65,10 @@ def _add_test_routes(app: FastAPI) -> None:
 @pytest.fixture
 async def client() -> AsyncGenerator[httpx.AsyncClient]:
     app = create_app(
-        Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()), FakeExtractor()
+        Settings(allowed_origins=(ORIGIN,)),
+        cast(Database, FakeDatabase()),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
     )
     _add_test_routes(app)
     # With the default `raise_app_exceptions=True`, a test fails if an error leaves the app,
@@ -221,7 +225,12 @@ async def test_each_request_gets_its_own_id_and_the_client_cannot_choose_it(
 async def test_startup_and_shutdown_pass_through_the_middleware() -> None:
     # The other tests send HTTP requests only; the server also sends lifespan events.
     database = FakeDatabase()
-    app = create_app(Settings(), cast(Database, database), FakeExtractor())
+    app = create_app(
+        Settings(),
+        cast(Database, database),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
+    )
     incoming = iter(["lifespan.startup", "lifespan.shutdown"])
     sent: list[str] = []
 

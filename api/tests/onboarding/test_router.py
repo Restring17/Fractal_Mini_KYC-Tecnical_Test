@@ -25,6 +25,7 @@ from app.onboarding.router import get_verify_identity
 from app.onboarding.uploads import MAX_DOCUMENT_BYTES
 from app.shared.config import Settings
 from app.shared.database import Database
+from tests.faq_chat.fakes import FakeAssistant
 from tests.onboarding.builders import EVALUATION, attempt
 from tests.onboarding.fakes import CREATED_AT, PUBLIC_ID, FakeExtractor
 from tests.shared.fakes import FakeDatabase
@@ -55,7 +56,10 @@ def verify() -> StubVerifyIdentity:
 @pytest.fixture
 def app(verify: StubVerifyIdentity) -> FastAPI:
     app = create_app(
-        Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()), FakeExtractor()
+        Settings(allowed_origins=(ORIGIN,)),
+        cast(Database, FakeDatabase()),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
     )
     app.dependency_overrides[get_verify_identity] = lambda: verify
     return app

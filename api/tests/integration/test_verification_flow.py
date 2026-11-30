@@ -11,6 +11,7 @@ from pymysql.connections import Connection
 
 from app.main import create_app
 from app.shared.config import Settings
+from tests.faq_chat.fakes import FakeAssistant
 from tests.integration.test_procedures import rows
 from tests.onboarding.adapters.gemini import FakeGemini, recorded
 from tests.onboarding.adapters.images import SPECIMEN, specimen_on_texture
@@ -22,7 +23,11 @@ pytestmark = pytest.mark.integration
 async def _client(
     gemini: FakeGemini, settings: Settings | None = None
 ) -> AsyncGenerator[httpx.AsyncClient]:
-    app = create_app(settings or Settings(), extractor=gemini.extractor())
+    app = create_app(
+        settings or Settings(),
+        extractor=gemini.extractor(),
+        assistant=FakeAssistant().adapters(),
+    )
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,

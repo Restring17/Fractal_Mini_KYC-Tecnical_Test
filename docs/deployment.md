@@ -47,7 +47,9 @@ ALLOWED_ORIGINS=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
 ```
 
 `PORT` is fixed so the public domain always targets the port the container listens on.
-`GEMINI_API_KEY` (a secret) must be set on the `api` service: the API does not start without it. `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `OCR_PROVIDER` (default `gemini`) are optional.
+`GEMINI_API_KEY` (a secret) must be set on the `api` service: the API does not start without it. `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, also used by the FAQ assistant), `OCR_PROVIDER` (default `gemini`), `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`) and `FAQ_MIN_SIMILARITY` (default `0.60`) are optional.
+
+Each start sends the FAQ entries to Gemini, for up to 15 s. If that fails, the API starts anyway and logs `FAQ assistant not ready`. `/health` does not check the assistant, so look for that line after a deployment.
 
 ## 3. `web` service
 

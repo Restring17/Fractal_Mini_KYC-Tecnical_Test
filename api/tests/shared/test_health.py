@@ -7,6 +7,7 @@ import pytest
 from app.main import create_app
 from app.shared.config import Settings
 from app.shared.database import Database
+from tests.faq_chat.fakes import FakeAssistant
 from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
 
@@ -18,7 +19,12 @@ def database() -> FakeDatabase:
 
 @pytest.fixture
 async def client(database: FakeDatabase) -> AsyncGenerator[httpx.AsyncClient]:
-    app = create_app(Settings(), cast(Database, database), FakeExtractor())
+    app = create_app(
+        Settings(),
+        cast(Database, database),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
+    )
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

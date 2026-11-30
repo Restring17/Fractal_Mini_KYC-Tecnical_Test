@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     ocr_provider: Literal["gemini"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
+    # FAQ assistant. The similarity is a starting point to calibrate (T-26).
+    gemini_embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
+    faq_min_similarity: float = Field(default=0.6, ge=0, le=1, allow_inf_nan=False)
     # Evaluation thresholds (RF-VER-18, RF-ONB-10). Defaults to calibrate with real photos (T-26).
     score_reject: int = Field(default=60, ge=0, le=100)
     score_verify: int = Field(default=85, ge=0, le=100)
