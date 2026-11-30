@@ -7,6 +7,7 @@ import pytest
 from app.main import create_app
 from app.shared.config import Settings
 from app.shared.database import Database
+from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
 
 ALLOWED = "http://localhost:8080"
@@ -14,7 +15,9 @@ ALLOWED = "http://localhost:8080"
 
 @pytest.fixture
 async def client() -> AsyncGenerator[httpx.AsyncClient]:
-    app = create_app(Settings(allowed_origins=(ALLOWED,)), cast(Database, FakeDatabase()))
+    app = create_app(
+        Settings(allowed_origins=(ALLOWED,)), cast(Database, FakeDatabase()), FakeExtractor()
+    )
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

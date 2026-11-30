@@ -64,6 +64,23 @@ The tests use the real SDK on a fake HTTP transport, so they need neither networ
 answers in `tests/onboarding/adapters/recordings/` were recorded from the API with the specimens
 and a plain image. `responseId` and `thoughtSignature` were removed.
 
+## Verification endpoint
+
+```bash
+curl -F "email=ana@example.com" -F "document=@dni.jpg" http://localhost:8000/api/v1/verifications
+```
+
+`201` returns the recorded attempt, including those rejected by the business rules
+(`"status": "REJECTED"`). Every error code has an example in Swagger. Each valid image uses one
+Gemini request. Use sample documents only, never a real person's DNI.
+
+- `app/main.py` wires everything: to replace a piece, implement its port (`app/onboarding/ports.py`).
+- Uploads stay in memory (`app/onboarding/uploads.py`): do not read them from another route
+  without a size limit.
+- `tests/integration/test_verification_flow.py` runs the whole flow against a real MySQL and
+  OpenCV, with a recorded Gemini answer. The other tests use the fakes in
+  `tests/onboarding/fakes.py`, so no test needs a key.
+
 ## Errors and logs
 
 Every error is an RFC 9457 Problem Details response (`application/problem+json`) with a stable

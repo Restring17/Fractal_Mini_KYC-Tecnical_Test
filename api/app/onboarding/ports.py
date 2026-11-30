@@ -2,6 +2,7 @@
 
 from typing import Protocol
 
+from app.onboarding.domain.attempt import Attempt, RecordedAttempt
 from app.onboarding.domain.models import ExtractedDocument, ImageAnalysis
 
 
@@ -31,4 +32,20 @@ class DocumentExtractor(Protocol):
             UnreadableDocumentNumberError: the DNI number could not be read.
             ExtractionUnavailableError: the service failed, timed out or gave an invalid answer.
         """
+        ...
+
+    async def close(self) -> None:
+        """Release the connections when the application stops."""
+        ...
+
+
+class AttemptRepository(Protocol):
+    """Reads and records attempts. Every method raises `PersistenceError` if it fails."""
+
+    async def previous_emails(self, dni: str) -> frozenset[str]:
+        """Return the emails of the previous attempts of a DNI (RF-VER-08)."""
+        ...
+
+    async def register(self, attempt: Attempt) -> RecordedAttempt:
+        """Record the customer, attempt, checks and flags, all or nothing (RF-REG-04)."""
         ...

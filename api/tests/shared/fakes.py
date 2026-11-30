@@ -3,12 +3,15 @@ from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
-from app.shared.database import Connection, Pool
+from app.shared.database import Connection, Cursor, Pool
 
 
 class FakeConnection:
     def __init__(self, error: BaseException | None = None) -> None:
         self._error = error
+
+    def cursor(self) -> AbstractAsyncContextManager[Cursor]:
+        raise self._error or NotImplementedError
 
     async def ping(self, reconnect: bool = True) -> None:
         if self._error is not None:

@@ -45,6 +45,7 @@ services:
     environment:
       <<: *db-client
       ALLOWED_ORIGINS: http://localhost:8080
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
     ports:
       - "127.0.0.1:8000:8000" # only from this machine
     depends_on:

@@ -302,3 +302,16 @@ async def test_a_slow_answer_is_unavailable() -> None:
     async with asyncio.timeout(5):
         with pytest.raises(ExtractionUnavailableError, match="did not answer"):
             await FakeGemini(answer=wait).extractor(timeout_seconds=0.05).extract(IMAGE)
+
+
+async def test_closing_the_extractor_closes_its_connections() -> None:
+    gemini = FakeGemini(recorded("specimen"))
+    extractor = gemini.extractor()
+    await extractor.extract(SPECIMEN.read_bytes())
+
+    await extractor.close()
+
+    # httpx2 refuses to use a closed client.
+    with pytest.raises(RuntimeError, match="closed"):
+        await extractor.extract(SPECIMEN.read_bytes())
+    assert len(gemini.requests) == 1

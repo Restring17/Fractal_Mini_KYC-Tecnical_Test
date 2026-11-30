@@ -80,6 +80,9 @@ class GeminiDocumentExtractor:
             expiry_date=reading.expiry_date,
         )
 
+    async def close(self) -> None:
+        await self._client.aio.aclose()
+
     async def _ask(self, image: bytes) -> types.GenerateContentResponse:
         """Send one request. The SDK does not retry by default, which protects the quota."""
         try:

@@ -47,8 +47,7 @@ ALLOWED_ORIGINS=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
 ```
 
 `PORT` is fixed so the public domain always targets the port the container listens on.
-`GEMINI_API_KEY` (a secret) must be set on the `api` service **before T-18 is merged**: from then on, the API
-needs it to start. `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `OCR_PROVIDER` (default `gemini`) are optional.
+`GEMINI_API_KEY` (a secret) must be set on the `api` service: the API does not start without it. `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `OCR_PROVIDER` (default `gemini`) are optional.
 
 ## 3. `web` service
 
