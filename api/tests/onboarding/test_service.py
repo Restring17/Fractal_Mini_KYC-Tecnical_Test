@@ -7,6 +7,7 @@ import pytest
 
 from app.onboarding.domain.checks import default_checks
 from app.onboarding.domain.errors import (
+    AttemptNotFoundError,
     BlurryImageError,
     DocumentNotRecognizedError,
     ExtractionUnavailableError,
@@ -20,15 +21,17 @@ from app.onboarding.domain.evaluation import (
     StatusThresholds,
     evaluate_attempt,
 )
+from app.onboarding.domain.history import AttemptPage
 from app.onboarding.domain.models import ExtractedDocument, ImageAnalysis
 from app.onboarding.domain.rules import FlagType
-from app.onboarding.service import VerifyIdentity, lima_date
-from tests.onboarding.builders import DOCUMENT, IMAGE
+from app.onboarding.service import GetAttemptDetail, ListAttempts, VerifyIdentity, lima_date
+from tests.onboarding.builders import DETAIL, DOCUMENT, IMAGE, SUMMARY
 from tests.onboarding.fakes import (
     CREATED_AT,
     PUBLIC_ID,
     FakeExtractor,
     FakeInspector,
+    FakeReader,
     FakeRepository,
 )
 
@@ -185,3 +188,42 @@ async def test_a_recording_failure_is_not_hidden() -> None:
 )
 def test_the_day_changes_at_midnight_in_lima(now: datetime, expected: date) -> None:
     assert lima_date(now) == expected
+
+
+# --- UC-02: attempt history -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("page", "offset"), [(1, 0), (2, 20), (10_000, 199_980)])
+async def test_each_page_has_20_attempts(page: int, offset: int) -> None:
+    reader = FakeReader()
+
+    result = await ListAttempts(reader)(status=None, search=None, page=page)
+
+    assert reader.queries == [(None, None, 20, offset)]
+    assert result == AttemptPage((SUMMARY,), total=1)
+
+
+async def test_the_filters_reach_the_query() -> None:
+    reader = FakeReader()
+
+    await ListAttempts(reader)(status=AttemptStatus.REJECTED, search="41326541", page=1)
+
+    assert reader.queries == [(AttemptStatus.REJECTED, "41326541", 20, 0)]
+
+
+async def test_an_attempt_is_found_by_its_public_id() -> None:
+    assert await GetAttemptDetail(FakeReader())(DETAIL.public_id) == DETAIL
+
+
+async def test_an_unknown_attempt_is_an_error() -> None:
+    with pytest.raises(AttemptNotFoundError):
+        await GetAttemptDetail(FakeReader())("00000000-0000-0000-0000-000000000000")
+
+
+async def test_a_failed_query_is_not_hidden() -> None:
+    reader = FakeReader(PersistenceError())
+
+    with pytest.raises(PersistenceError):
+        await ListAttempts(reader)(status=None, search=None, page=1)
+    with pytest.raises(PersistenceError):
+        await GetAttemptDetail(reader)(DETAIL.public_id)

@@ -21,7 +21,7 @@ from app.onboarding.domain.evaluation import StatusThresholds, evaluate_attempt
 from app.onboarding.ports import DocumentExtractor
 from app.onboarding.router import add_error_handlers as add_onboarding_error_handlers
 from app.onboarding.router import router as onboarding_router
-from app.onboarding.service import VerifyIdentity
+from app.onboarding.service import GetAttemptDetail, ListAttempts, VerifyIdentity
 from app.shared.config import Settings, get_settings
 from app.shared.database import Database
 from app.shared.health import router as health_router
@@ -67,17 +67,20 @@ def create_app(
         description="Digital onboarding proof of concept: DNI extraction, verification and FAQ.",
         lifespan=lifespan,
     )
+    attempts = MySqlAttemptRepository(db)
     app.state.database = db
     app.state.verify_identity = VerifyIdentity(
         inspector=OpenCvImageInspector(settings.sharpness_min),
         extractor=document_extractor,
-        attempts=MySqlAttemptRepository(db),
+        attempts=attempts,
         evaluate=partial(
             evaluate_attempt,
             checks=default_checks(settings.sharpness_optimal),
             thresholds=StatusThresholds(settings.score_reject, settings.score_verify),
         ),
     )
+    app.state.list_attempts = ListAttempts(attempts)
+    app.state.get_attempt_detail = GetAttemptDetail(attempts)
     # The last middleware added runs first, so every response, errors included, gets CORS headers.
     app.add_middleware(RateLimitMiddleware, limits=_RATE_LIMITS)
     app.add_middleware(RequestContextMiddleware)

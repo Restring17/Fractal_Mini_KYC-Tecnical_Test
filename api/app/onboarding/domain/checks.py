@@ -6,9 +6,10 @@ a small object with `evaluate(reading)`: adding one does not touch the score (op
 
 import math
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Protocol
 
 from app.onboarding.domain.check_digit import matches_check_digit
@@ -101,6 +102,15 @@ class SharpnessCheck:
     def evaluate(self, reading: Reading) -> CheckResult:
         passed = reading.image.sharpness >= self._optimal_threshold
         return CheckResult(self.check_type, passed, self.max_points)
+
+
+# Weights of the checks, to show the attempts already recorded.
+MAX_POINTS: Mapping[CheckType, int] = MappingProxyType(
+    {
+        check.check_type: check.max_points
+        for check in (CheckDigitCheck, NameCheck, FaceCheck, SharpnessCheck)
+    }
+)
 
 
 def default_checks(optimal_sharpness: float) -> tuple[Check, ...]:

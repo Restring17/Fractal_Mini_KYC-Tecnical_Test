@@ -848,7 +848,80 @@ Enviado a gemini con el modo deep researh
 
 Claude wrote a short design and a plan, and then the tests. Of the first 37, 35 failed because there was no limit yet. The other two check that different clients are not blocked together, so they passed from the start. While writing the design, Claude found that grouping IPv6 addresses by /64 would put every IPv4-mapped address (`::ffff:a.b.c.d`) in the same group, so these now count as IPv4. After the tests passed, it reviewed its code and found a bug that they missed: for a local connection, Uvicorn takes the IP from `X-Forwarded-For`, whatever it says, and an invalid value caused a `500`. A new test failed for that reason before the fix.
 
-Claude made 37 deliberate changes to the code, and 35 were detected. One showed that two routes with the same limit could share a counter if the path were removed from the key, and a new test now covers it. The other behaves the same: it takes the last value of a list that always has one. The repeated run detected the other 36. Result: 39 new tests, 456 in total, 100% branch coverage. With a real Uvicorn server and a 5 MB file that is not an image, the first 10 submissions got a `415` and the 11th a `429`, although each one had a different `X-Forwarded-For`. `curl` received the `429` without uploading the whole file or any connection error, and the test IPs were not in the log. This task made no calls to Gemini. **Not checked yet:** which `X-Real-IP` the API receives on Railway. I will check it after the deployment.
+Claude made 37 deliberate changes to the code, and 35 were detected. One showed that two routes with the same limit could share a counter if the path were removed from the key, and a new test now covers it. The other behaves the same: it takes the last value of a list that always has one. The repeated run detected the other 36. Result: 39 new tests, 456 in total, 100% branch coverage. With a real Uvicorn server and a 5 MB file that is not an image, the first 10 submissions got a `415` and the 11th a `429`, although each one had a different `X-Forwarded-For`. `curl` received the `429` without uploading the whole file or any connection error, and the test IPs were not in the log. This task made no calls to Gemini.
+
+After merging and deploying it, to Claude Code:
+
+```text
+Sí, fusionado
+```
+
+```text
+Sí, envíalos
+```
+
+```text
+[Output of Claude's test script, summarised. Home connection: ten 422 and one 429, all through `mia1`. Mobile connection: ten 422, all through `gru1`. Total time: 30 s.]
+Ahi la salida
+```
+
+```text
+Sí, ciérrala
+```
+
+**Outcome on Railway:** every request was an empty `POST`, which neither calls Gemini nor records anything. Claude sent three rounds of 11 from my home connection, about 75 seconds apart: normal, with forged `X-Real-IP` and `X-Forwarded-For` headers, and with `X-Real-IP` repeated. In each round, the first 10 got a `422` and the 11th a `429` with `Retry-After` (56, 57 and 57 seconds). All 33 went through the edge node `mia1`, so changing those headers did not avoid the limit on that node and network. Then I ran Claude's script, which sent 11 requests from home and 10 from my phone's hotspot. The home limit was used up, but none of the mobile requests got a `429`, so the two connections did not share a limit.
+
+**Known limitation:** this does not confirm a separate limit per client. The edge node also changed (`gru1`), and the result would be the same if each node sent one shared IP. Claude did not foresee this when it designed the test. Confirming it needs two networks through the same node within 60 seconds, or a temporary diagnostic of the IP that the API receives. The value of `X-Real-IP` that the API receives on Railway has not been seen. I closed the issue with this limitation written in it.
+
+#### T-21 — Operator API
+
+**Purpose:** let the operator list, filter and search the recorded attempts, and open their detail.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-21. Incluye en su PR lo pendiente de T-20 en PROMPTS.md.
+```
+
+Claude asked where `maxPoints` should come from, because the database only stores the points obtained, and then compared three designs. I answered both questions and approved the design:
+
+```text
+Pesos del dominio
+```
+
+```text
+A: puerto de lectura
+```
+
+```text
+Sí, apruebo
+```
+
+After measuring the search, Claude asked whether `sp_list_attempts` should look up the customer first. I chose one of its two options:
+
+```text
+Sí, cambiarlo (Recommended)
+```
+
+```text
+Cierra  esta sesion. En la siguiente te pedire que revises los cambios y demas.
+```
+
+In a new session:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y revisa los cambios de T-21: el diff completo y los cambios deliberados. Después, termina lo pendiente para el PR.
+```
+
+**Outcome:** the operator's queries have their own port and models, so `VerifyIdentity` does not change and the recorded points are returned as they are. `maxPoints` comes from the current domain weights. I accepted the limit: if they change, the earlier attempts need a migration. A `max_points` column would have needed a backfill and a change to `sp_register_attempt`. The search only accepts an 8-digit DNI or a complete email, and `page` has a maximum, because a huge value would end in a `500`. The column's collation ignores accents, so the procedure adds a second, exact comparison of the email.
+
+Claude wrote each piece's tests before its code. The tests of the domain and the use cases failed because the new names did not exist, and so did all 34 for the procedures and the adapter, because neither existed yet. Of the 47 for the endpoints, 44 failed; the other three check that the search is not logged, which T-13 already ensured. One T-20 test expected a `405` from the `GET` that this task adds, so it was updated.
+
+The first version of the search compared both columns with an `OR`. Claude had noted in the design that using the indexes was only a hypothesis, and the measurement showed that MySQL 8.4 read the whole table when searching by DNI: about 20,000 row reads and a median of 13 ms with 10,000 attempts. The procedure now looks up the customer first and only compares emails if there is none: 9 reads and 0.22 ms. Both versions gave the same results in 48 filter combinations with 1,000 attempts and another 48 with 10,000. A new test counts the reads; before the change, its two DNI cases failed and its two email cases passed. With 1,000 attempts, the local p95 of the procedures was at most 3.3 ms. RNF-03 will be measured on the deployment in T-28.
+
+Claude made 56 deliberate changes to the code, and the tests detected all of them. In the new session, it reviewed the whole diff and found no bugs in the code. It then tried five changes that were not in the first list, and three were not detected. The most important one took the customer from another attempt, so the detail would have shown **another customer's attempts**. The code was right, but the test always opened an attempt of the first customer. The second looked up the ID by its beginning; the API never sends a partial ID, because it validates the UUID. I kept the two stronger tests that Claude wrote for them, and both changes are now detected. So are the four earlier changes to the list of other attempts, repeated because their test had changed. The third removes the strict `sql_mode` from the migration. Claude ran that migration on its own without it, and the mode was the same, because it is the default in MySQL 8.4. It stays for servers with another default, as in T-12. Final result: 60 of 61 detected. Claude also found that one of the three log tests could not fail: it looked for an email, but the `@` is encoded in the URL. With the query added to the log, only the other two failed; now all three do.
+
+The review was done by the same AI model in a new session, so it was not an independent review. Result: 96 more tests, 552 in total, 100% branch coverage, and 191 of 194 mutants killed by mutmut (the same 3 equivalent ones). With a real Uvicorn server and MySQL, the list, the search, the detail, the `404` and the `422` worked, and the search was not in the log. This task made no calls to Gemini. **Not checked:** whether Railway's own logs keep the search, which carries a DNI or an email in the URL (technical design, section 8).
 
 ## 3. Where I pushed back on the AI
 

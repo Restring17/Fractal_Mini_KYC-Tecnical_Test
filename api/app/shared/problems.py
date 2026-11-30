@@ -53,10 +53,11 @@ VALIDATION_ERROR = Problem(422, "validation_error", "One or more fields are miss
 INTERNAL_ERROR = Problem(
     500, "internal_error", "An unexpected error occurred. Quote the request ID to report it."
 )
+NOT_FOUND = Problem(404, "not_found", "The requested resource does not exist.")
 # Errors raised by the framework. Any other status uses `REQUEST_ERROR` with that status.
 REQUEST_ERROR = Problem(400, "request_error", "The request could not be processed.")
 _HTTP_PROBLEMS = {
-    404: Problem(404, "not_found", "The requested resource does not exist."),
+    404: NOT_FOUND,
     405: Problem(405, "method_not_allowed", "This resource does not support the method."),
 }
 
