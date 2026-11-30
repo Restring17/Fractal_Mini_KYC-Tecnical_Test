@@ -5,7 +5,7 @@
 > The **how** is in [technical-design.md](technical-design.md) and the **when** in [task-plan.md](task-plan.md).
 > Source: Fractal technical challenge DTP-L3-2026 (Developer Training Program, level 3).
 
-**Version:** 1.1 · **Status:** approved
+**Version:** 1.2 · **Status:** approved
 
 **ID legend.** IDs are stable and shared with the GitHub issues: `ON` business objective · `UC` use case · `RES` imposed constraint · `SUP` assumption · `DEP` external dependency · `RF` functional requirement · `RNF` non-functional requirement · `PA` open question.
 
@@ -17,6 +17,7 @@
 | 0.2 | 2026-11-28 | Adrian Ramírez | PA-01 resolved: user interface in Spanish |
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved (PA-02 and PA-03 still open) |
 | 1.1 | 2026-11-28 | Adrian Ramírez | Spike T-04: PA-02 answered for both formats; RF-VER-02 states that the check digit algorithm is not official |
+| 1.2 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | SUP-04: Claude Code drafts the FAQ and I review it; I write the test questions |
 
 ---
 
@@ -147,7 +148,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 * **SUP-01:** The document is the front of a Peruvian DNI (blue or electronic) and shows the check digit. If a format does not show it, that check adds no points and the attempt goes to review (see PA-02).
 * **SUP-02:** The demo and the tests use only sample or fictitious DNIs, never real third-party data. That is why the free tier of the AI service is acceptable for the PoC.
 * **SUP-03:** Load is low: the committee and me, fewer than 10 concurrent users.
-* **SUP-04:** I write the FAQ knowledge base (20–30 entries) from the context of the challenge.
+* **SUP-04:** Claude Code drafts the FAQ knowledge base (20–30 entries) from this SRS, the code and the UI texts, and I review it. I write the test questions myself, before reading the FAQ.
 * **SUP-05:** The committee uses a modern browser (last two versions of Chrome, Firefox, Edge or Safari).
 
 ### 4.3 External dependencies

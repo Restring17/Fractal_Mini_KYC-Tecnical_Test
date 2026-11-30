@@ -913,6 +913,12 @@ In a new session:
 Lee el traspaso de Fractal ("Retomar aquí") y revisa los cambios de T-21: el diff completo y los cambios deliberados. Después, termina lo pendiente para el PR.
 ```
 
+After T-22 was merged, Claude asked whether to keep the sentence below that says I kept the two stronger tests:
+
+```text
+Si, dejala y cierras esta sesion. Continuamos en otra
+```
+
 **Outcome:** the operator's queries have their own port and models, so `VerifyIdentity` does not change and the recorded points are returned as they are. `maxPoints` comes from the current domain weights. I accepted the limit: if they change, the earlier attempts need a migration. A `max_points` column would have needed a backfill and a change to `sp_register_attempt`. The search only accepts an 8-digit DNI or a complete email, and `page` has a maximum, because a huge value would end in a `500`. The column's collation ignores accents, so the procedure adds a second, exact comparison of the email.
 
 Claude wrote each piece's tests before its code. The tests of the domain and the use cases failed because the new names did not exist, and so did all 34 for the procedures and the adapter, because neither existed yet. Of the 47 for the endpoints, 44 failed; the other three check that the search is not logged, which T-13 already ensured. One T-20 test expected a `405` from the `GET` that this task adds, so it was updated.
@@ -946,6 +952,52 @@ Differences from the mockup: there is a **Buscar** button, because the API only 
 Claude wrote each piece's tests before its code. The 30 tests of the queries, the search and the messages could not run, because the modules did not exist; the 21 for the list and the 10 for the detail failed. It then made 56 deliberate changes to the code, in a copy outside the repository, and the tests detected 49. Three of the other seven showed gaps: the focus after an invalid search, the same search sent from page 2, and the empty list with only a search. Two new cases and one stronger test now cover them, and all three are detected. One showed that `staleTime: 0` was unnecessary next to `gcTime: 0`, so it was removed; removing `gcTime` is still detected. Two only change styles. The last one removes the scroll back to the top when another attempt opens. jsdom has no layout, so Claude checked that in the browser. The other changes were not repeated after these edits.
 
 Result: 63 more tests, 153 in total, 98.72% branch coverage, with lint, types and build clean. In the desktop app's built-in browser, with a simulated API and made-up data, there was no horizontal scroll at 360, 640, 768, 1024, 1280 or 1440 px. The 640 and 768 px widths were measured before the email change, which does not affect them, and 1440 px before the placeholder change. With the keyboard, Enter opened the detail, the focus went to its title and was still inside after five Tab presses, and Escape returned it to the attempt. jsdom has no modal dialogs, so the tests cannot check this. This task made no calls to Gemini. **Not checked:** the view with the real API or in Docker with its CSP, other browsers (the button that covers each table row depends on `position: relative` in a `<tr>`), a real phone, and an automated accessibility audit (T-27).
+
+### Phase 3 — FAQ assistant and calibration
+
+#### T-23 — FAQ knowledge base and test questions
+
+**Purpose:** write the FAQ for the assistant (T-24) and a separate set of questions to calibrate and evaluate it (T-26).
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-23.
+```
+
+The plan said that I would write the FAQ. Claude asked who should write each part and compared three options: splitting the work, me writing everything, or Claude writing everything. It recommended the split, because with the third option the same model would write the FAQ and its test. I chose the split and then approved the design, with its topics, its amounts and the split into calibration and evaluation:
+
+```text
+Reparto: FAQ tú, test yo
+```
+
+```text
+Sí, apruebo
+```
+
+Claude drafted the FAQ without showing it to me and gave me a template with the topics, the kinds of question and some writing advice, such as writing like a customer, varying the tone and not using AI. My next prompt was that template with my 44 questions. They are in [`faq_questions.es.json`](api/tests/faq_chat/data/faq_questions.es.json) in the same order and with their typos; only the numbering and the spaces around each question were removed. Claude compared them with the session transcript, and all 44 match. The prompt also had the template's headings. The template asked whether I had read any FAQ entry first, but I left that line out. Claude asked again, together with the three questions below, and I confirmed that I had not:
+
+```text
+No lei ninguna tuya, necesitas mas? no entendi
+```
+
+Claude explained what was missing in simpler terms. No FAQ entry answered the main point of three of my questions: uploading the photo from a computer (q03), whether the result says what was detected (q17), and sending the DNI through the chat (q23). Claude recommended adding three entries instead of treating the questions as near-domain, and I agreed:
+
+```text
+Sí, añádelas
+```
+
+Claude gave me a document with the 27 entries and the expected entries of the 44 questions, and pointed out the less obvious matches. I reviewed it and asked for no changes:
+
+```text
+Revisadas, todo bien
+```
+
+**Outcome:** Claude Code drafted the 27 FAQ entries, checking them against the SRS, the code and the UI texts, and I reviewed them. I wrote the 44 test questions. Claude proposed the expected entries and I confirmed them. No similarity was computed. Claude recorded the SHA-256 of the FAQ file before receiving my questions, and it was the same when they arrived. That shows that the file had not changed, not that I had not read it; for that, there is only my word.
+
+The three new entries (`photo-upload-from-computer`, `flags-shown-in-result` and `privacy-chat-documents`) were written after Claude had seen the questions. The other 24 did not change. The three questions are in the calibration group, so no evaluation question got an entry written for it, but the new entries can still influence the threshold and what is retrieved. Claude did not change other entries to fit the less obvious matches, because some of those questions are in the evaluation group. The test is not fully independent either: I know the application, and Claude proposed the topics.
+
+Claude wrote the tests before the data. The 2 for the FAQ and the 6 for the questions failed because the files did not exist. Once the questions were saved, one test kept failing until the three entries were added, because it detects in-domain questions without an expected entry. The tests also caught all 30 errors that Claude introduced in copies of the JSON files. Result: 8 more tests, 560 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. This task adds no production code and made no calls to Gemini from the application. **Not checked:** how well the assistant finds and answers these questions (T-24 and T-26).
 
 ## 3. Where I pushed back on the AI
 
