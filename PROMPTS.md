@@ -5,7 +5,7 @@ Every prompt I used to build this project, as the challenge requires (RES-12).
 ## Inclusion criteria
 
 - **In:** every prompt used to build the deliverables (code, stored procedures, tests, diagrams and repository documents) and the prompts the product sends to the AI at runtime.
-- **Out:** anything unrelated to the project.
+- **Out:** anything unrelated to the project, including my personal assistant configuration (such as installed skills). If a prompt mixes both, the part left out is marked in square brackets.
 - Prompts are copied **verbatim and in their original language** (most are in Spanish), typos included. Pasted material is summarised in square brackets when it contains personal data of real people or is too long to be useful; the reason is stated each time.
 - Each block has a **Purpose** (one line), the prompts and an **Outcome** (what I accepted, what I corrected and why).
 
@@ -737,6 +737,40 @@ Fusionado, se seguiría con T-18. Si salen los logs en json
 **Outcome:** Claude read the installed framework source first and found two problems. Starlette writes uploads over 1 MB to a temporary file, against the "never on disk" decision, and FastAPI's body limit answers in plain text when the declared size is too large. A route class now stops reading at the limit, and uploads stay in memory. It also found that Pydantic's `EmailStr` accepts `Ana <ana@example.com>`, so the email is validated with `email-validator` directly. Other design choices: the age and expiry rules use the day in Lima, because the UTC day changes at 19:00; database operations have a 5 s limit, after checking that aiomysql closes a cancelled connection (a test with a real row lock proves that the connection is replaced); image work uses at most 3 threads; and the cause of a Gemini failure is logged without personal data. Claude wrote each piece's tests before its code. The end-to-end tests use a real MySQL, OpenCV and the Gemini SDK with a recorded answer, so this task made no calls to Gemini.
 
 Claude then made 35 deliberate changes to the code. The first run was not valid for most of them: the unmodified copy already failed, because of a pytest option in Claude's script, so any change looked detected. With that fixed and the starting point checked, the repeated run and the rest of the first one left five changes undetected. Three showed gaps in the tests, now closed: the fixed "today" was the real date, the OpenAPI example of a validation error was not checked, and the lock test did not check when the timeout fired. Claude first took the fourth, the rounding of the sharpness, for unnecessary code and removed it. Four new test warnings showed that MySQL then warns on every attempt, so it restored the rounding and made the test fail on that warning. The fifth, sending `true` instead of `1` in the checks JSON, behaves the same in MySQL 8.4. Result: 65 more tests, 417 in total, 100% branch coverage. The Docker image also ran with MySQL on a network without internet access: the API answered each error with its code, including `503` with `Retry-After` when Gemini could not be reached. With ten simultaneous 25-megapixel images, all rejected as blurry, memory peaked at 534 MB, including the test client.
+
+#### T-32 — UI mockup
+
+**Purpose:** agree on the design and draw the high-fidelity mockup in Figma before the onboarding UI (T-19).
+
+To Claude Code:
+
+```text
+Vamos a trabajar juntos el mockup en  figma, [part about my assistant configuration left out]
+Aparte tienes assets que en realidad son fotos de referencia en la carpeta
+/home/restring/Proyectos/fractal-assets/
+Mas que nada para que lo tengas en cuenta, aparte ahi hay un mockup que me brindo FRACTAL sobre la idea del diseño, tambien esta el logo de fractal ahi
+Luego converse con Gemini que desvario tambien bastante en varias cosas pero podemos rescatar de su idea algo, tambien menciona que yo quiero armar primero recien aunq en realidad ya lo habiamos planeado contigo y que los iconos lucide se me ocurrio a mi aunq fue su idea
+
+[Pasted Gemini answer, summarised for length: draw every view in Figma first, with Auto Layout and only Lucide icons; the Fractal mockup sets the identity, Persona's inbox gives the spacing, the wide search box and the empty state, and the shadcn/ui table gives the row density, adapted from dark to light mode; no sidebar or KPI cards; statuses Verified, "Manual review" and Rejected; a side panel for the attempt detail and a floating FAQ widget with sources.]
+```
+
+```text
+Cierra sesion y para empezar el diseño en otra sesion. Ya puse el plan estudiante al figma
+```
+
+Claude suggested the next prompt when it closed that session, and I sent it as written:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí"). Apruebo el diseño de T-32: empecemos el mockup en Figma con mi cuenta UTP. Primero prueba si puedes escribir.
+```
+
+```text
+Tengo el enlace de solo lectura y todo. Apruebo los cambios
+```
+
+**Outcome:** I approved a two-panel layout based on Fractal's reference; Claude had ruled out a step-by-step flow and a single column on desktop. From Gemini's answer we kept the wide search box, compact rows, the side panel, Auto Layout and Lucide, with no sidebar or KPI cards. Claude corrected the rest: the shadcn/ui screenshot was already in light mode, the status is "In review" because the operator does not approve or reject, and the FAQ widget belongs to T-30. The 360 px form and the blurry image error were missing. The reference's "OCR confidence" became the reading score with its breakdown (ADR-08). White text on the logo blue (`#0B85C3`) has a contrast of 4.07:1, below the 4.5:1 that WCAG AA asks for normal text, so buttons and links use `#0A6FA6` (5.47:1). Orange appears only in the logo.
+
+Claude first checked that it could write to Figma, then drew eight editable screens: the form (desktop and 360 px), Verified (100), In review (65), Rejected (45), the blurry image error, the operator table and the attempt detail. The other colours come from the installed Tailwind 4 palette, and the font is Montserrat, which T-19 will add to the web app. The statuses and reasons follow the domain code: the 65-point attempt is in review because it has a flag (`FLAGGED`), and that flag is `CHECK_DIGIT_MISMATCH`. The document preview is an illustration, not a real DNI. In the first version of the detail screen, the overlay hid the table because it had lost its transparency; Claude saw it in a screenshot and fixed it. A script found no text outside its container, only Montserrat in the text, and colour variables on every solid fill. The text and background pairs that were measured reach at least 4.5:1, but not every pair was measured. I approved the result. The mockup does not include the upload progress or the result at 360 px, which T-19 has to solve.
 
 ## 3. Where I pushed back on the AI
 
