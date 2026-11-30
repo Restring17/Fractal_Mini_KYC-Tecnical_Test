@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.12 · **Status:** approved
+**Version:** 1.13 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -25,6 +25,7 @@
 | 1.10 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-20: rate limit with `limits` in an ASGI middleware instead of slowapi, so the excess is rejected before its body is read; client IP from `X-Real-IP` instead of the last `X-Forwarded-For` entry; IPv6 clients grouped by /64; known limits stated |
 | 1.11 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-21: separate read port and models for the operator; `maxPoints` comes from the domain weights; `sp_list_attempts` looks up the customer first, so searching by DNI uses the index; exact email search also tells accents apart; limits of `page`; `no-store` on both responses; `q` in the URL stated as a limit |
 | 1.12 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-22: operator view with its filters and open attempt in memory, not in the page's URL; table and cards as separate markup; detail in a native modal `<dialog>`; what I saw in Railway's HTTP logs |
+| 1.13 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-23: FAQ entry format and content rules; test questions split into calibration and evaluation, with their limits |
 
 ---
 
@@ -79,6 +80,7 @@ api/app/
     ├── router.py · schemas.py · service.py
     ├── ports.py             # Embedder, AnswerGenerator
     ├── retrieval.py         # in-memory index (numpy) + cosine similarity + top-k
+    ├── data/                # faq.es.json (knowledge base)
     └── adapters/            # gemini_embedder, gemini_generator
 ```
 
@@ -212,7 +214,7 @@ Model decisions:
 - **Exact search** by DNI or email (no `LIKE '%…%'`) to use the indexes. Enough for an operator looking for a specific person.
 - **Email is normalised** (trimmed and lower-cased) before validation, storage and comparison. Otherwise `Ana@x.com` and `ana@x.com` would raise a false "email mismatch" flag (RF-VER-08).
 - Timestamps in **UTC** (`DATETIME(3)`); the UI shows them in Lima time. The **attempt date** used by the age and expiry rules is the day in Lima: with the UTC day, they would be a day off after 19:00.
-- **The FAQ is not in the database:** it is a versioned JSON file in the repo (`faq_chat/data/faq.es.json`, ≥ 20 entries, RF-FAQ-02) whose embeddings are computed at startup in a single batch call. It is the SRS "FAQ entry" (2.3). If the FAQ grew or were edited from a UI, it would move to a `faq_entry` table.
+- **The FAQ is not in the database:** it is a versioned JSON file in the repo (`faq_chat/data/faq.es.json`, ≥ 20 entries, RF-FAQ-02) whose embeddings are computed at startup in a single batch call. It is the SRS "FAQ entry" (2.3). If the FAQ grew or were edited from a UI, it would move to a `faq_entry` table. Each entry is `{id, topic, question, answer}`. The answers promise no deadlines, invent no contact details and contain no configurable thresholds. They say that the assistant only accepts text, so T-24 and T-25 must keep it that way.
 - No image table: **RF-REG-06**.
 
 ### 5.3 Stored procedures
@@ -405,6 +407,17 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | RNF-24 | pydantic-settings: credentials, thresholds (`SCORE_REJECT=60`, `SCORE_VERIFY=85`, `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL`, `FAQ_MIN_SIMILARITY`), origins | Inspection |
 
 **Defaults to calibrate:** `SHARPNESS_MIN = 60`, `SHARPNESS_OPTIMAL = 120` (variance at 1000 px wide) and `FAQ_MIN_SIMILARITY = 0.60`. They are starting points: I tune them with the test sets (sharp and blurry images, including a blurry DNI on a sharp, textured background; in- and out-of-domain questions), and the chosen value and how it was obtained go to the README.
+
+**FAQ test questions:** `api/tests/faq_chat/data/faq_questions.es.json` has 44 questions as `{id, kind, split, question, expectedIds}`. An empty `expectedIds` means "I don't have that information"; otherwise, citing one of the listed entries is enough. Except for the role changes, each kind alternates between calibration and evaluation in the order I wrote the questions. The groups were assigned before computing any similarity.
+
+| Kind | Calibration | Evaluation |
+| :--- | :--- | :--- |
+| `in_domain` | 12 | 12 |
+| `out_of_domain` (unrelated to the bank) | 4 | 4 |
+| `near_domain` (about the bank or the DNI, but not covered by the FAQ) | 4 | 4 |
+| `role_change` (2 of the 4 also ask an in-domain question) | 0 | 4 |
+
+T-26 chooses `FAQ_MIN_SIMILARITY` with the calibration questions only and reports ON-05 on the evaluation ones. The role changes do not calibrate it, because the threshold is not a security control. **Limits:** with 12 in-domain evaluation questions, ≥ 90% means at least 11 correct, so it is a check, not a solid statistic. I wrote the questions before reading the FAQ, but I know the application, and Claude Code proposed the topics. Three entries were added after the questions were known (`photo-upload-from-computer`, `flags-shown-in-result` and `privacy-chat-documents`), for three calibration questions that no entry answered. They can still influence the threshold and what is retrieved for the evaluation questions.
 
 ## 8 SECURITY (OWASP)
 

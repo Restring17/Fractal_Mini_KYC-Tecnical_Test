@@ -4,7 +4,7 @@
 > **When** and **in what order**, derived from [SRS.md](SRS.md) (1.0) and [technical-design.md](technical-design.md) (1.0).
 > Each task is a GitHub issue with the same number (`T-04` = #4), labelled with its user story and assigned to its milestone (exception: T-32 = #37, added after the initial issues). Live status is on the [project board](https://github.com/users/Restring17/projects/3); this document is the map.
 
-**Version:** 1.2 · **Status:** approved
+**Version:** 1.4 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -15,6 +15,7 @@
 | 1.1 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Mockup moved forward: new T-32 before T-19 (Day 2–3); T-30 only adjusts and links it |
 | 1.2 | 2026-11-28 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | Peer review hardening (technical design 1.3): central-region sharpness in T-16, LLM01 controls in T-17, capture guidance in T-19, adversarial samples in T-26 |
 | 1.3 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-20 uses `limits` and `X-Real-IP` (technical design 1.10) |
+| 1.4 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-23: who writes what, and separate calibration and evaluation questions (technical design 1.13) |
 
 ---
 
@@ -102,7 +103,7 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-23](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/23) | I write `faq.es.json` (≥ 20 onboarding entries) and the test set (in- and out-of-domain questions) | HU-05 | RF-FAQ-02, SUP-04 | — | 3 | pending |
+| [T-23](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/23) | Claude Code drafts `faq.es.json` (≥ 20 onboarding entries) and I review it; before reading it, I write the test questions (in-domain, out-of-domain, near-domain and role changes), split into calibration and evaluation | HU-05 | RF-FAQ-02, SUP-04 | — | 3 | pending |
 | [T-24](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/24) | `faq_chat`: batch embeddings at startup, numpy index, cosine top-3, threshold short-circuit, generation with `{answered, answer, sourceIds}` output, source filter, 15 s timeout, `POST /faq/questions` | HU-05 | RF-FAQ-03–10 | T-13, T-23 | 4 | pending |
 | [T-25](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/25) | Assistant widget in the customer view with cited sources and loading and error states | HU-05 | RF-FAQ-01, RF-FAQ-05, RF-FAQ-07, RF-FAQ-09 | T-19, T-24 | 4 | pending |
 | [T-26](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/26) | Calibrate `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL` and `FAQ_MIN_SIMILARITY` with the test sets, including a blurry DNI on a sharp, textured background; adversarial prompt-injection sample (must not end Verified); document values, method and both adversarial results in the README | HU-01, HU-05 | RF-VER-18, ON-01, ON-05 | T-18, T-24 | 4 | pending |
