@@ -41,7 +41,7 @@ Security headers live in `nginx/security-headers.inc.template`.
 src/
 ├── app/        # router, providers, layout, not-found page
 ├── features/   # onboarding (customer), operator; faq-chat arrives with T-25
-└── shared/     # typed HTTP client, zod setup, UI components, verification (schema and labels)
+└── shared/     # typed HTTP client, zod setup, UI components, verification (schemas, labels and what both views show)
 ```
 
 ## Tooling notes
@@ -52,3 +52,6 @@ src/
 - `error-messages.test.ts` reads the error codes from `../api/app`, so it needs the whole repository.
 - In tests, MSW gets form submissions without their body: Node's `fetch` cannot send a jsdom
   `File` inside a form. `api.test.ts` checks the form.
+- jsdom has no modal dialogs, so `src/test/setup.ts` replaces `showModal` and `close`. Check the
+  focus and the Escape key in a browser.
+- jsdom does not apply the CSS, so the operator's table and cards are both visible in the tests.

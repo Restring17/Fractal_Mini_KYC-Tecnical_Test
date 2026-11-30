@@ -9,6 +9,15 @@ import { server } from './server'
 URL.createObjectURL = () => 'blob:preview'
 URL.revokeObjectURL = () => undefined
 
+// jsdom does not implement modal dialogs. This has no focus trap, Escape key or focus return.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' })
   // Node's `fetch` cannot send a jsdom `File` inside a form: it arrives empty and the request is
