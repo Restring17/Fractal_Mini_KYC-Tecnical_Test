@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "disable_existing_loggers": false,
+  "formatters": {
+    "json": { "()": "app.shared.logs.JsonFormatter" }
+  },
+  "handlers": {
+    "stdout": {
+      "class": "logging.StreamHandler",
+      "formatter": "json",
+      "stream": "ext://sys.stdout"
+    }
+  },
+  "root": { "handlers": ["stdout"], "level": "WARNING" },
+  "loggers": {
+    "app": { "level": "INFO" },
+    "uvicorn": { "handlers": [], "level": "INFO", "propagate": true },
+    "uvicorn.access": { "handlers": [], "propagate": false }
+  }
+}

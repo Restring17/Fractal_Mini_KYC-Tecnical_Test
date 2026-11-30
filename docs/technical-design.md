@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.4 · **Status:** approved
+**Version:** 1.7 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -19,6 +19,7 @@
 | 1.4 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-12: the `sp_register_attempt` handler also catches `SQLWARNING` (strict-mode truncations keep a warning SQLSTATE and skipped the rollback); strict `sql_mode` when creating routines; check points are the points awarded |
 | 1.5 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-16: image limits (25 megapixels, 4:1 proportions) and damaged files are reported as `unsupported_format`; YuNet 2026may export for OpenCV 5, minimum score 0.8, one shared detector behind a lock; a single `ImageInspector` port covers sharpness and face |
 | 1.6 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-17: prompt v0.3 (system instruction, no document format), 256 output tokens and `MINIMAL` thinking; 15 s limit on the whole model call and no retries; patterns use `[0-9]` because `\d` also matches other alphabets; 74 characters per name part, to fit `VARCHAR(150)`; image metadata removed before sending; no personal data in extraction errors |
+| 1.7 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-13: `requestId` in every error; codes for framework errors (`method_not_allowed`, `request_error`); unexpected errors handled by a middleware inside CORS; JSON logs without exception messages or query strings, masked in the formatter |
 
 ---
 
@@ -332,7 +333,7 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 | POST | `/api/v1/faq/questions` | `{ "question": "..." }` → `{ answered, answer, sources[] }` | Public (20/min/IP) | RF-FAQ-03–09 |
 | GET | `/health` | Liveness + DB ping | Public | RNF-10 |
 
-**Errors:** RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status`, `detail` and a stable `code`. The frontend maps the `code` to a Spanish message (RNF-08); the API never sends stack traces, paths or SQL (RNF-13).
+**Errors:** RFC 9457 Problem Details (`application/problem+json`) with `type` (`about:blank`), `title`, `status`, `detail`, a stable `code` and the `requestId`, which is also in the `X-Request-ID` header and in the logs. The server always generates the ID. Validation errors add `errors[]` with the `field` and a `message`, never the value that was sent. Each feature defines its own codes next to its router; `shared` only has the generic ones. The frontend maps the `code` to a Spanish message (RNF-08); the API never sends stack traces, paths or SQL (RNF-13).
 
 | Case | HTTP | `code` |
 | :--- | :--- | :--- |
@@ -344,8 +345,12 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 | Unreadable DNI number | 422 | `unreadable_document_number` |
 | Too many requests | 429 | `rate_limited` (+ `Retry-After`) |
 | AI down, timeout or invalid response | 503 | `ai_unavailable` (+ `Retry-After`) |
-| Attempt not found | 404 | `not_found` |
+| Attempt or path not found | 404 | `not_found` |
+| Method not supported by the path | 405 | `method_not_allowed` |
+| Any other HTTP error raised by the framework, such as a malformed multipart body | its own status | `request_error` |
 | Unexpected or persistence error | 500 | `internal_error` (generic message, correlation ID) |
+
+Unexpected errors are caught by `RequestContextMiddleware`, inside the CORS middleware. FastAPI runs a handler for `Exception` outside it: its 500 would have no CORS headers, so the browser would hide the `code` from the frontend. If the response has already started, the error is raised again and the server closes the connection.
 
 A domain rejection (under age, low score) is **not** an HTTP error: it is a `201` with `status: REJECTED`, because the attempt is recorded.
 
@@ -361,13 +366,13 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | RNF-06 | Mobile-first Tailwind; operator table as cards below 640 px | 360, 768 and 1440 px |
 | RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone | Lighthouse ≥ 90 on both views + keyboard walkthrough |
 | RNF-08 | `code → Spanish message` map in the frontend | Test that iterates every `code` |
-| RNF-09, RNF-13 | Typed domain exceptions → Problem Details; global handler for the unexpected | Tests with invalid input and failing AI fakes |
+| RNF-09, RNF-13 | Typed domain exceptions → Problem Details; middleware inside CORS for the unexpected; fixed texts, never the exception's | Tests with invalid input and failing AI fakes |
 | RNF-10 | `/health` with Railway's health check | Daily check |
 | RNF-11 | Environment variables; `.env.example` without values; gitleaks in CI | Green CI |
 | RNF-12 | Signature (magic bytes) + real decoding; extension and `Content-Type` ignored | Tests with a PNG renamed to JPG and a PDF renamed to PNG |
 | RNF-14 | CORS with `ALLOWED_ORIGINS` (only the `web` domain) | Preflight test |
 | RNF-15 | slowapi per IP; real IP taken from the `X-Forwarded-For` added by Railway's proxy (the last entry, set by the proxy; never the first, which the client can forge) | Test that fires 11 submissions |
-| RNF-16 | Logging filter masking the DNI (`*****678`); request bodies never logged | Inspection + filter test |
+| RNF-16 | One JSON formatter for every logger (`app/logging.json`): numbers of 8 or more digits are masked (`*****678`) in messages and exceptions, and exceptions keep their type, numeric code and stack but not their message (Pydantic and MySQL quote the input). One line per request, without the query string (it holds the operator's searches), which replaces Uvicorn's access log. Request bodies are never logged | Inspection + formatter tests |
 | RNF-17 | Railway HTTPS; HSTS on `web` | Inspection |
 | RNF-18 | Routers without rules or SQL; the domain imports neither FastAPI nor the driver | Review + architecture test (import-linter) |
 | RNF-19 | pytest-cov with `--cov-branch --cov-fail-under=90` | CI |
@@ -388,7 +393,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | A04 Insecure design | Abuse of the AI quota | Rate limit, fail-fast before the AI, timeouts, output token cap on every model call |
 | A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
-| A09 Logging | Traceability without leaks | Structured logs with correlation ID; masked DNI; no images |
+| A09 Logging | Traceability without leaks | Structured logs with a server-generated correlation ID; masked DNI; no query strings, exception messages or images; one JSON line per record, so a request cannot forge log lines |
 | File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; never written to disk |
 | LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^[0-9]{8}$`, check digit `^[0-9]$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
 | LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
@@ -487,5 +492,4 @@ Decided in the SRS (1.3, RF-REG-06). The image is processed in memory and never 
 - Exact prompt wording (all of them go to `PROMPTS.md`, RES-12).
 - Visual design within the delivered mockup: colours, typography and components.
 - Icon and toast libraries.
-- Log format (JSON or text), as long as the DNI is masked.
 - How test data is generated (seed of 1,000 attempts for RNF-03).
