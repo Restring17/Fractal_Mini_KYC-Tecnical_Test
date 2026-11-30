@@ -1,0 +1,33 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"is_identity_document\": true,\n  \"surnames\": \"RIVADENEIRA BENAVENTE DE RUIZ\",\n  \"given_names\": \"MARIA MONICA MILAGROS\",\n  \"dni_number\": \"41326541\",\n  \"check_digit\": \"5\",\n  \"birth_date\": \"1987-09-28\",\n  \"expiry_date\": \"2027-01-01\"\n}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1348,
+    "candidatesTokenCount": 116,
+    "totalTokenCount": 1464,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 244
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1104
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}

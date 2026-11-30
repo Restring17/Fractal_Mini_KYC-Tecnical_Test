@@ -1,7 +1,7 @@
 """Settings read from environment variables (RNF-24)."""
 
 from functools import lru_cache
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
     db_pool_max_size: int = Field(default=5, ge=1, le=50)
     allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    # Document extraction (RNF-22). The key is checked when the provider is created.
+    ocr_provider: Literal["gemini"] = "gemini"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
     # Evaluation thresholds (RF-VER-18, RF-ONB-10). Defaults to calibrate with real photos (T-26).
     score_reject: int = Field(default=60, ge=0, le=100)
     score_verify: int = Field(default=85, ge=0, le=100)
