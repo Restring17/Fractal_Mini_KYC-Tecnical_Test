@@ -6,13 +6,18 @@ Run with: `uv run uvicorn app.main:create_app --factory --log-config app/logging
 import asyncio
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from limits import RateLimitItemPerMinute
 
+from app.faq_chat.adapters.providers import AssistantAdapters, create_assistant_adapters
+from app.faq_chat.knowledge_base import load_entries
+from app.faq_chat.router import add_error_handlers as add_faq_error_handlers
+from app.faq_chat.router import router as faq_router
+from app.faq_chat.service import AskQuestion, AssistantLimits
 from app.onboarding.adapters.mysql_repository import MySqlAttemptRepository
 from app.onboarding.adapters.opencv_image import OpenCvImageInspector
 from app.onboarding.adapters.providers import create_document_extractor
@@ -44,22 +49,30 @@ def create_app(
     settings: Settings | None = None,
     database: Database | None = None,
     extractor: DocumentExtractor | None = None,
+    assistant: AssistantAdapters | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = database or Database(settings)
     document_extractor = extractor or create_document_extractor(settings)
+    faq_assistant = assistant or create_assistant_adapters(settings)
+    ask_question = AskQuestion(
+        load_entries(),
+        faq_assistant.embedder,
+        faq_assistant.generator,
+        AssistantLimits(settings.faq_min_similarity),
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(_MAX_IMAGE_THREADS))
         await db.connect()
-        try:
+        # Closed in reverse order, even if one of them fails to close.
+        async with AsyncExitStack() as resources:
+            resources.push_async_callback(db.close)
+            resources.push_async_callback(faq_assistant.close)
+            resources.push_async_callback(document_extractor.close)
+            await ask_question.prepare()
             yield
-        finally:
-            try:
-                await document_extractor.close()
-            finally:
-                await db.close()
 
     app = FastAPI(
         title="Mini KYC API",
@@ -81,6 +94,7 @@ def create_app(
     )
     app.state.list_attempts = ListAttempts(attempts)
     app.state.get_attempt_detail = GetAttemptDetail(attempts)
+    app.state.ask_question = ask_question
     # The last middleware added runs first, so every response, errors included, gets CORS headers.
     app.add_middleware(RateLimitMiddleware, limits=_RATE_LIMITS)
     app.add_middleware(RequestContextMiddleware)
@@ -93,6 +107,8 @@ def create_app(
     )
     add_problem_handlers(app)
     add_onboarding_error_handlers(app)
+    add_faq_error_handlers(app)
     app.include_router(health_router)
     app.include_router(onboarding_router)
+    app.include_router(faq_router)
     return app

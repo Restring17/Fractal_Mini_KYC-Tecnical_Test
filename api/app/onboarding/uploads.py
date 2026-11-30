@@ -6,7 +6,8 @@ from typing import Any
 from fastapi import HTTPException, Request, Response
 from fastapi.routing import APIRoute
 from starlette.formparsers import MultiPartParser
-from starlette.types import Message
+
+from app.shared.body_limit import limit_body
 
 MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 # Room for the email and the multipart headers.
@@ -25,29 +26,12 @@ class FileTooLargeError(HTTPException):
 
 
 class LimitedUploadRoute(APIRoute):
-    """Stop reading the body at the limit, before FastAPI parses the form.
-
-    FastAPI's `max_body_size` is not used because it answers in plain text when the declared
-    size is too large, not with Problem Details.
-    """
+    """Stop reading the body at the limit, before FastAPI parses the form."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handle = super().get_route_handler()
 
         async def handle_limited(request: Request) -> Response:
-            declared = request.headers.get("content-length", "")
-            if declared.isdecimal() and int(declared) > _MAX_REQUEST_BYTES:
-                raise FileTooLargeError
-            received = 0
-
-            async def receive() -> Message:
-                nonlocal received
-                message = await request.receive()
-                received += len(message.get("body", b""))
-                if received > _MAX_REQUEST_BYTES:
-                    raise FileTooLargeError
-                return message
-
-            return await handle(Request(request.scope, receive))
+            return await handle(limit_body(request, _MAX_REQUEST_BYTES, FileTooLargeError))
 
         return handle_limited

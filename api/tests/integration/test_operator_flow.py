@@ -7,6 +7,7 @@ from pymysql.connections import Connection
 
 from app.main import create_app
 from app.shared.config import Settings
+from tests.faq_chat.fakes import FakeAssistant
 from tests.integration.test_operator_procedures import UNKNOWN_ID
 from tests.integration.test_procedures import register
 from tests.onboarding.fakes import FakeExtractor
@@ -20,7 +21,7 @@ async def test_the_operator_finds_and_opens_an_attempt(db: Connection, migrated:
     first, _ = register(db, status="REJECTED", reason_code="UNDER_AGE")
     second, _ = register(db, flags=["DOCUMENT_EXPIRED"])
     register(db, dni="10714515", email="luis@example.com")
-    app = create_app(Settings(), extractor=FakeExtractor())
+    app = create_app(Settings(), extractor=FakeExtractor(), assistant=FakeAssistant().adapters())
 
     async with (
         app.router.lifespan_context(app),

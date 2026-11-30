@@ -187,3 +187,44 @@ def test_invalid_extraction_settings_fail_fast(
 
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_faq_settings_default_to_the_design_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GEMINI_EMBEDDING_MODEL", "FAQ_MIN_SIMILARITY"):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings()
+
+    assert settings.gemini_embedding_model == "gemini-embedding-001"
+    assert settings.faq_min_similarity == 0.6
+
+
+@pytest.mark.parametrize("value", ["0", "0.75", "1"])
+def test_faq_settings_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("GEMINI_EMBEDDING_MODEL", "other-model")
+    monkeypatch.setenv("FAQ_MIN_SIMILARITY", value)
+
+    settings = Settings()
+
+    assert settings.gemini_embedding_model == "other-model"
+    assert settings.faq_min_similarity == float(value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("GEMINI_EMBEDDING_MODEL", ""),
+        ("FAQ_MIN_SIMILARITY", "-0.01"),
+        ("FAQ_MIN_SIMILARITY", "1.01"),
+        ("FAQ_MIN_SIMILARITY", "nan"),
+    ],
+)
+def test_faq_settings_reject_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError):
+        Settings()

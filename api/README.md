@@ -76,10 +76,32 @@ Gemini request. Use sample documents only, never a real person's DNI.
 
 - `app/main.py` wires everything: to replace a piece, implement its port (`app/onboarding/ports.py`).
 - Uploads stay in memory (`app/onboarding/uploads.py`): do not read them from another route
-  without a size limit.
+  without a size limit (`app/shared/body_limit.py`).
 - `tests/integration/test_verification_flow.py` runs the whole flow against a real MySQL and
   OpenCV, with a recorded Gemini answer. The other tests use the fakes in
   `tests/onboarding/fakes.py`, so no test needs a key.
+
+## FAQ assistant
+
+```bash
+curl -H "Content-Type: application/json" -d '{"question": "¿Qué formato debe tener la foto?"}' \
+  http://localhost:8000/api/v1/faq/questions
+```
+
+`200` returns `{answered, answer, sources}`. With `answered: false`, the FAQ does not have the
+information and the text is fixed. Never write personal data in a question: it is sent to Gemini.
+
+- `app/faq_chat/data/faq.es.json` holds the entries. Their embeddings are computed at startup with
+  one request and kept in memory (`retrieval.py`).
+- If that request fails, the API logs `FAQ assistant not ready` and starts anyway. A later question
+  tries again, at least 30 s after the previous attempt started. Until then, the answer is a `503`.
+- `GEMINI_EMBEDDING_MODEL` must be a model with the same API as `gemini-embedding-001`.
+  `gemini-embedding-2` needs changes in `gemini_embedder.py`, and is rejected until then.
+- Below `FAQ_MIN_SIMILARITY` (0.60, not calibrated yet), the generator is not called. A question
+  uses one embedding request and, if it reaches the threshold, one request of `GEMINI_MODEL`,
+  which shares its quota with the document extraction.
+- The prompt is in `app/faq_chat/adapters/prompts/faq_answer.txt`.
+- The tests use the fakes in `tests/faq_chat/fakes.py`, or the real SDK on a fake HTTP transport.
 
 ## Rate limit
 

@@ -15,6 +15,7 @@ from app.onboarding.domain.history import AttemptDetail, AttemptPage
 from app.onboarding.router import get_attempt_detail, get_list_attempts
 from app.shared.config import Settings
 from app.shared.database import Database
+from tests.faq_chat.fakes import FakeAssistant
 from tests.onboarding.builders import DETAIL, OTHER_SUMMARY, SUMMARY
 from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
@@ -84,7 +85,10 @@ def detail() -> StubGetAttemptDetail:
 @pytest.fixture
 def app(attempts: StubListAttempts, detail: StubGetAttemptDetail) -> FastAPI:
     app = create_app(
-        Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()), FakeExtractor()
+        Settings(allowed_origins=(ORIGIN,)),
+        cast(Database, FakeDatabase()),
+        FakeExtractor(),
+        FakeAssistant().adapters(),
     )
     app.dependency_overrides[get_list_attempts] = lambda: attempts
     app.dependency_overrides[get_attempt_detail] = lambda: detail

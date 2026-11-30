@@ -6,10 +6,9 @@ from pathlib import Path
 from typing import Annotated
 
 import cv2
-import httpx2
 from google import genai
-from google.genai import errors, types
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from google.genai import types
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.onboarding.adapters.decoding import decode_image
 from app.onboarding.domain.errors import (
@@ -18,6 +17,7 @@ from app.onboarding.domain.errors import (
     UnreadableDocumentNumberError,
 )
 from app.onboarding.domain.models import ExtractedDocument
+from app.shared.gemini import GeminiUnavailableError, parse_answer, translate_errors
 
 # Sent as the system instruction, apart from the image. Versions and results: PROMPTS.md, 1.1.
 _PROMPT = (Path(__file__).parent / "prompts" / "dni_extraction.txt").read_text(encoding="utf-8")
@@ -67,7 +67,7 @@ class GeminiDocumentExtractor:
 
     async def extract(self, content: bytes) -> ExtractedDocument:
         image = await asyncio.to_thread(_prepare_image, content)
-        reading = _parse(await self._ask(image))
+        reading = await self._read(image)
         if not reading.is_identity_document:
             raise DocumentNotRecognizedError("The image is not the front of a Peruvian DNI")
         if reading.dni_number is None:
@@ -83,47 +83,23 @@ class GeminiDocumentExtractor:
     async def close(self) -> None:
         await self._client.aio.aclose()
 
-    async def _ask(self, image: bytes) -> types.GenerateContentResponse:
-        """Send one request. The SDK does not retry by default, which protects the quota."""
+    async def _read(self, image: bytes) -> _DniReading:
         try:
             # The HTTP timeout only covers each network operation; this one covers the whole call.
             async with asyncio.timeout(self._timeout_seconds):
-                return await self._client.aio.models.generate_content(
-                    model=self._model,
-                    contents=[types.Part.from_bytes(data=image, mime_type="image/jpeg")],
-                    config=_CONFIG,
-                )
+                with translate_errors():
+                    response = await self._client.aio.models.generate_content(
+                        model=self._model,
+                        contents=[types.Part.from_bytes(data=image, mime_type="image/jpeg")],
+                        config=_CONFIG,
+                    )
+            return parse_answer(response, _DniReading)
         except TimeoutError:
             raise ExtractionUnavailableError(
                 f"Gemini did not answer within {self._timeout_seconds} s"
             ) from None
-        except errors.APIError as error:
-            raise ExtractionUnavailableError(
-                f"Gemini answered with an error: {error.code} {error.status}"
-            ) from error
-        except httpx2.HTTPError as error:
-            raise ExtractionUnavailableError(
-                f"Gemini could not be reached: {type(error).__name__}"
-            ) from error
-        except ValueError as error:
-            # Not JSON, or not the structure the SDK expects. Not chained: it may quote the answer.
-            raise ExtractionUnavailableError(
-                f"Gemini gave an unexpected response: {type(error).__name__}"
-            ) from None
-
-
-def _parse(response: types.GenerateContentResponse) -> _DniReading:
-    candidate = response.candidates[0] if response.candidates else None
-    reason = candidate.finish_reason if candidate else None
-    if reason is not types.FinishReason.STOP:
-        raise ExtractionUnavailableError(
-            f"Gemini did not finish the answer: {reason.value if reason else 'no candidates'}"
-        )
-    try:
-        return _DniReading.model_validate_json(response.text or "")
-    except ValidationError:
-        # Not chained: the validation error quotes the answer, which holds personal data.
-        raise ExtractionUnavailableError("Gemini's answer does not match the schema") from None
+        except GeminiUnavailableError as error:
+            raise ExtractionUnavailableError(str(error)) from error
 
 
 def _join_name(*parts: str | None) -> str:

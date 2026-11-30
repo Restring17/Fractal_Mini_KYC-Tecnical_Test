@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.13 · **Status:** approved
+**Version:** 1.14 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -26,6 +26,7 @@
 | 1.11 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-21: separate read port and models for the operator; `maxPoints` comes from the domain weights; `sp_list_attempts` looks up the customer first, so searching by DNI uses the index; exact email search also tells accents apart; limits of `page`; `no-store` on both responses; `q` in the URL stated as a limit |
 | 1.12 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-22: operator view with its filters and open attempt in memory, not in the page's URL; table and cards as separate markup; detail in a native modal `<dialog>`; what I saw in Railway's HTTP logs |
 | 1.13 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-23: FAQ entry format and content rules; test questions split into calibration and evaluation, with their limits |
+| 1.14 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-24: the API starts even if the FAQ embeddings fail, and a later question tries again; contract, limits and prompt of the assistant; the Gemini error handling and the body size limit move to `shared` |
 
 ---
 
@@ -68,7 +69,7 @@ flowchart LR
 ```
 api/app/
 ├── main.py                  # composition root: settings, DI (Depends), routers, middlewares
-├── shared/                  # config (pydantic-settings), DB pool, problem details, rate limit, logging with masked DNI
+├── shared/                  # config (pydantic-settings), DB pool, problem details, rate limit, body size limit, Gemini client and errors, logging with masked DNI
 ├── onboarding/
 │   ├── router.py            # HTTP: multipart and query parsing, status codes. No rules (RNF-18)
 │   ├── schemas.py           # Pydantic input/output DTOs (OpenAPI contract)
@@ -78,10 +79,11 @@ api/app/
 │   └── adapters/            # gemini_extractor, opencv_image (sharpness + face), mysql_repository
 └── faq_chat/
     ├── router.py · schemas.py · service.py
+    ├── models.py · errors.py · knowledge_base.py   # the last one loads and validates faq.es.json
     ├── ports.py             # Embedder, AnswerGenerator
     ├── retrieval.py         # in-memory index (numpy) + cosine similarity + top-k
     ├── data/                # faq.es.json (knowledge base)
-    └── adapters/            # gemini_embedder, gemini_generator
+    └── adapters/            # gemini_embedder, gemini_generator, providers, prompts
 ```
 
 **Frontend** (by feature, inspired by FSD without its 7 layers):
@@ -353,11 +355,13 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 
 **Operator endpoints:** `status` is one of the three statuses. `q` is trimmed and must be 8 digits or a valid email, normalised as in the submission. `page` goes from 1 to 10,000: without a maximum, a huge value would overflow the offset and end in a `500`. A page after the last one is a `200` without items and with the real total. The list returns `items`, `page`, `pageSize` and `total`. The detail has the same fields as the `POST` response plus `otherAttempts`, which have the format of `items`. Both send `Cache-Control: no-store`.
 
+**FAQ endpoint:** the body is a JSON object with only `question`, trimmed, from 1 to 500 characters. An unknown field is a `422`, so it accepts no documents. The body is limited to 16 KB: 500 characters take 6 KB at most, even if all of them are escaped. `sources` is a list of `{id, question}` taken from `faq.es.json`, not from the model. Without information, the answer is a `200` with `answered: false`, no sources and a fixed text that suggests contacting the bank. This happens when no entry reaches the threshold, the model answers `answered: false`, or none of its sources was retrieved. When the best entry reaches the threshold, the model gets the top three, even if the others are below it. It sends `Cache-Control: no-store`.
+
 **Errors:** RFC 9457 Problem Details (`application/problem+json`) with `type` (`about:blank`), `title`, `status`, `detail`, a stable `code` and the `requestId`, which is also in the `X-Request-ID` header and in the logs. The server always generates the ID. Validation errors add `errors[]` with the `field` and a `message`, never the value that was sent. Each feature defines its own codes next to its router; `shared` only has the generic ones. The frontend maps the `code` to a Spanish message (RNF-08); the API never sends stack traces, paths or SQL (RNF-13).
 
 | Case | HTTP | `code` |
 | :--- | :--- | :--- |
-| Invalid email, missing fields, invalid filter, search, page or ID | 422 | `validation_error` (with the field) |
+| Invalid email, missing fields, invalid filter, search, page, ID or question | 422 | `validation_error` (with the field) |
 | File > 5 MB | 413 | `file_too_large` |
 | Not JPG/PNG by signature, damaged, over 25 megapixels or more elongated than 4:1 | 415 | `unsupported_format` |
 | Blurry image | 422 | `blurry_image` |
@@ -367,7 +371,7 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 | AI down, timeout or invalid response | 503 | `ai_unavailable` (+ `Retry-After`) |
 | Attempt or path not found | 404 | `not_found` |
 | Method not supported by the path | 405 | `method_not_allowed` |
-| Any other HTTP error raised by the framework, such as a malformed multipart body | its own status | `request_error` |
+| Any other HTTP error, such as a malformed multipart body or a question body over 16 KB (`413`) | its own status | `request_error` |
 | Unexpected or persistence error | 500 | `internal_error` (generic message, correlation ID) |
 
 Unexpected errors are caught by `RequestContextMiddleware`, inside the CORS middleware. FastAPI runs a handler for `Exception` outside it: its 500 would have no CORS headers, so the browser would hide the `code` from the frontend. If the response has already started, the error is raised again and the server closes the connection.
@@ -385,7 +389,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | RNF-01 (p95 ≤ 8 s) | Fail-fast; a single AI call; image resized to ≤ 1600 px before sending; DB pool | Script with 20 submissions against the deployment; p95 in the README |
 | RNF-02 (≤ 1.5 s) | Rejections happen before the AI | Timing tests + measurement on the deployment |
 | RNF-03 (≤ 500 ms) | Indexes from 5.2; `flag_count`; a single SP | Seed of 1,000 attempts and measurement |
-| RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 3; embeddings precomputed at startup | 20 questions against the deployment |
+| RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 3; embeddings precomputed at startup (or by a later question, if that failed) | 20 questions against the deployment |
 | RNF-05 | Pydantic schemas with examples and per-endpoint error `responses` | Inspection of `/docs` |
 | RNF-06 | Mobile-first Tailwind; operator table as cards below 640 px, and with the email under the name below 1280 px | 360, 768 and 1440 px |
 | RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone | Lighthouse ≥ 90 on both views + keyboard walkthrough |
@@ -430,8 +434,8 @@ T-26 chooses `FAQ_MIN_SIMILARITY` with the calibration questions only and report
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
 | A09 Logging | Traceability without leaks | Structured logs with a server-generated correlation ID; masked DNI; no query strings, exception messages or images; one JSON line per record, so a request cannot forge log lines |
 | File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; at most 3 threads for image work, because a 25-megapixel image takes about 170 MB; never written to disk |
-| LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^[0-9]{8}$`, check digit `^[0-9]$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
-| LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
+| LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^[0-9]{8}$`, check digit `^[0-9]$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded. The question goes as a value of a JSON object, so it cannot add entries, but that alone does not stop injection. Discarding sources proves that they were retrieved, not that the answer comes from them |
+| LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10): `faq_chat` does not use the database, and the FAQ is a static file. **Limit:** whatever the customer types in the question reaches Gemini, for the embedding and the answer. The FAQ asks them not to write personal data, and T-25 should repeat it next to the field. The question, the answer and the embeddings are never logged |
 | Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); it is re-encoded before it goes to Gemini, which removes its metadata (such as the location); extraction errors never quote the model's answer; Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention. The operator responses are not cached (`no-store`). **Limit:** the search sends a DNI or an email in the URL. The API logs never include the query string. In Railway's HTTP logs, the list view and the one search entry I opened show the path without the query string. I have not checked what Railway stores internally, so only sample data is used. In production, the search would go in the body of a `POST` |
 
 ## 9 DECISIONS (ADR)
@@ -500,8 +504,11 @@ See section 2 (approach A). For the defense: "ports only for what changes or is 
 ### ADR-09 — RAG with in-memory embeddings
 - **Context:** bonus; FAQ of 20–30 entries; MySQL is the only database in the stack.
 - **Decision:** embeddings computed at startup, numpy matrix, cosine, top-k = 3, threshold with short-circuit.
+- **Model:** `gemini-embedding-001` (`GEMINI_EMBEDDING_MODEL`), with its default 3072 dimensions, `RETRIEVAL_DOCUMENT` for the entries and `QUESTION_ANSWERING` for the questions. Google has announced its shutdown for May 2028. `gemini-embedding-2` is newer and has no shutdown date, but it takes the task as part of the text and joins a plain list of texts into one embedding. Using it means changing the adapter, which rejects that single embedding instead of mixing the entries.
+- **If Gemini fails at startup:** the API logs it and starts anyway, so the bonus never stops the verifications. A later question tries again, and simultaneous questions share that attempt. There are at least 30 s between the start of two attempts, because I have not verified whether one request with the 27 entries counts as 1 or 27 against the quota (100 requests per minute and 1,000 per day in my project). During that wait, unless an attempt is in progress, the answer is a `503` without calling Gemini. The alternative, not starting, is simpler and shows the error at deployment, but a Gemini failure during a restart would also take down the verifications. The cost of my choice is that a wrong model name only shows up in the log and in the assistant's `503`. An invalid `faq.es.json` does stop the startup.
+- **Time:** 15 s for a whole question, including an attempt to compute the index, and 15 s for the attempt at startup. The calls of a question are never retried.
 - **Alternatives:** putting the whole FAQ in the prompt (works with 25 entries, but it is not RAG and does not scale); vector DB (outside the stack).
-- **Consequences:** grounded answers with cited sources and a deterministic "I don't know". Trade-off stated in the defense: at this size the prompt would be enough; RAG is justified by traceability and growth.
+- **Consequences:** grounded answers with cited sources and a deterministic "I don't know". Trade-off stated in the defense: at this size the prompt would be enough; RAG is justified by traceability and growth. Each generated answer spends one of the 15 requests per minute shared with the DNI extraction, so the assistant can use up that quota.
 
 ### ADR-10 — Do not store the DNI image
 Decided in the SRS (1.3, RF-REG-06). The image is processed in memory and never written to disk or logs.
