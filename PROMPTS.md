@@ -712,6 +712,18 @@ Before using my API key, Claude asked for permission. I allowed up to 25 real ca
 
 **Outcome:** Claude read the source of the installed SDK first. The SDK does not retry by default, its timeout covers each network operation rather than the whole call (so the 15 s limit is set around the call), and network failures are not `APIError`s. Claude then recorded real answers, including a truncated one and an unknown-model `404`, and wrote the tests first, with the real SDK on a fake HTTP transport. It found that two 75-character names and a space would not fit in `VARCHAR(150)`, so the limit is 74 each. A test also showed that a `200` that is not JSON would have ended in a 500. Other design choices: the patterns use `[0-9]`, because `\d` also accepts digits from other alphabets; re-encoding the image removes its metadata, such as the location; errors never quote the model's answer, because it holds personal data; and an empty key fails with a clear error, because the SDK would look for another key in the environment. Claude made 14 deliberate changes to the adapter, one at a time, and the tests caught all of them. Result: 54 new tests, 302 in total, 100% branch coverage.
 
+#### T-13 — Errors and logs
+
+**Purpose:** give every error the same shape with a stable code, and log each request with a correlation ID and no personal data.
+
+To Claude Code:
+
+```text
+lee el traspaso Fractal y sigamos con T-13. Ya esta GEMINI_API_KEY  en railway
+```
+
+**Outcome:** before writing tests, Claude read the installed FastAPI and Uvicorn source and confirmed with a throwaway probe that a global `Exception` handler answers without CORS headers, so the browser would hide the error from the frontend. Unexpected errors are therefore caught by a middleware inside CORS. It also noticed that Uvicorn's access log writes the query string, where the operator's searches (names, emails, DNIs) will travel, so one line per request without the query replaces it. Other design choices: the server always generates the request ID; exception messages are not logged, because Pydantic and MySQL quote the input, but their numeric codes are; numbers of 8 or more digits are masked, except in the request ID, because a hexadecimal ID can contain eight digits in a row; and each feature will define its own error codes. Claude wrote the tests first and watched them fail. Six of them passed alone but failed in the full suite: Alembic's `fileConfig` disables existing loggers by default, and the integration tests run the migrations in the same process. Claude confirmed the cause before fixing it in `migrations/env.py`. Some first versions of the logging configuration tests failed because of how pytest captures logs, so they now run in a separate process. Claude made 27 deliberate changes to the code and configuration, one at a time, and the tests caught all of them. Result: 50 new tests, 352 in total, 100% branch coverage. The Docker image was also run with its production command: a DNI in the path was masked, the query was not logged, and an encoded line break could not forge a log line.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |

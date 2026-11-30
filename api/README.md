@@ -9,7 +9,7 @@ Requires [uv](https://docs.astral.sh/uv/). uv installs Python 3.12 if it is miss
 ```bash
 cd api
 uv sync
-uv run --env-file ../.env uvicorn app.main:create_app --factory --reload
+uv run --env-file ../.env uvicorn app.main:create_app --factory --reload --log-config app/logging.json
 ```
 
 - Health check: http://localhost:8000/health (`503` while MySQL is not reachable)
@@ -63,6 +63,22 @@ The image tests use a public RENIEC specimen, not a real person's document.
 The tests use the real SDK on a fake HTTP transport, so they need neither network nor a key. Their
 answers in `tests/onboarding/adapters/recordings/` were recorded from the API with the specimens
 and a plain image. `responseId` and `thoughtSignature` were removed.
+
+## Errors and logs
+
+Every error is an RFC 9457 Problem Details response (`application/problem+json`) with a stable
+`code` and a `requestId` (also in the `X-Request-ID` header). To add an error, define a `Problem`
+next to the feature's router and return `problem_response(...)`. The full list is in the technical
+design, section 6.
+
+`app/logging.json` writes every log as one JSON line. **Always start the API with
+`--log-config app/logging.json`** (the Docker image does): without it, Uvicorn writes query
+strings and unmasked data. Search the logs by `requestId` to find what happened in a request.
+
+- Numbers of 8 or more digits are masked (`*****678`), except in `requestId`.
+- Exceptions are logged with their type, numeric code and stack, but **without their message**,
+  because it can quote personal data. To log a cause, write a fixed text.
+- Never log bodies, emails, names or images: only document numbers are masked.
 
 ## Docker
 

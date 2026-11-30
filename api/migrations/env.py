@@ -12,7 +12,8 @@ from sqlalchemy import URL, create_engine, pool
 from app.shared.config import get_settings
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    # The default would silence the application's loggers when the tests run the migrations.
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 
 def _database_url() -> URL:
