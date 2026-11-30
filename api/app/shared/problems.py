@@ -5,7 +5,7 @@ The texts are fixed, so they never carry stack traces, paths, SQL or user data (
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http import HTTPStatus
 from typing import Any, cast
 
@@ -53,15 +53,33 @@ VALIDATION_ERROR = Problem(422, "validation_error", "One or more fields are miss
 INTERNAL_ERROR = Problem(
     500, "internal_error", "An unexpected error occurred. Quote the request ID to report it."
 )
-# Errors raised by the framework. Any other status uses `request_error`.
+# Errors raised by the framework. Any other status uses `REQUEST_ERROR` with that status.
+REQUEST_ERROR = Problem(400, "request_error", "The request could not be processed.")
 _HTTP_PROBLEMS = {
     404: Problem(404, "not_found", "The requested resource does not exist."),
     405: Problem(405, "method_not_allowed", "This resource does not support the method."),
 }
 
+_EXAMPLE_REQUEST_ID = "8b418a37dd624a9098866a98b837c230"
+_EXAMPLE_FIELD_ERROR = FieldError(field="email", message="The email address is not valid")
+
 
 class ProblemResponse(JSONResponse):
     media_type = "application/problem+json"
+
+
+def _body(
+    problem: Problem, request_id: str | None, errors: Sequence[FieldError] | None = None
+) -> dict[str, Any]:
+    details = ProblemDetails(
+        title=HTTPStatus(problem.status).phrase,
+        status=problem.status,
+        detail=problem.detail,
+        code=problem.code,
+        request_id=request_id,
+        errors=list(errors) if errors is not None else None,
+    )
+    return details.model_dump(by_alias=True, exclude_none=True)
 
 
 def problem_response(
@@ -71,19 +89,33 @@ def problem_response(
     headers: Mapping[str, str] | None = None,
 ) -> ProblemResponse:
     """Build the response for a problem, with the ID of the current request."""
-    body = ProblemDetails(
-        title=HTTPStatus(problem.status).phrase,
-        status=problem.status,
-        detail=problem.detail,
-        code=problem.code,
-        request_id=request_id_var.get(),
-        errors=list(errors) if errors is not None else None,
-    )
-    return ProblemResponse(
-        body.model_dump(by_alias=True, exclude_none=True),
-        status_code=problem.status,
-        headers=headers,
-    )
+    body = _body(problem, request_id_var.get(), errors)
+    return ProblemResponse(body, status_code=problem.status, headers=headers)
+
+
+def problem_responses(*problems: Problem) -> dict[int | str, dict[str, Any]]:
+    """Document problems in OpenAPI: one entry per status, with one example per code.
+
+    The schema is inline because FastAPI's `model` would document `application/json`.
+    """
+    schema = ProblemDetails.model_json_schema(mode="serialization")
+    field_error = schema.pop("$defs")["FieldError"]
+    schema["properties"]["errors"]["anyOf"][0]["items"] = field_error
+    responses: dict[int | str, dict[str, Any]] = {}
+    for problem in problems:
+        errors = [_EXAMPLE_FIELD_ERROR] if problem is VALIDATION_ERROR else None
+        response = responses.setdefault(
+            problem.status,
+            {
+                "description": HTTPStatus(problem.status).phrase,
+                "content": {ProblemResponse.media_type: {"schema": schema, "examples": {}}},
+            },
+        )
+        response["content"][ProblemResponse.media_type]["examples"][problem.code] = {
+            "summary": problem.detail,
+            "value": _body(problem, _EXAMPLE_REQUEST_ID, errors),
+        }
+    return responses
 
 
 def add_problem_handlers(app: FastAPI) -> None:
@@ -97,8 +129,8 @@ def add_problem_handlers(app: FastAPI) -> None:
 
 async def _handle_http_error(_: Request, exc: Exception) -> ProblemResponse:
     error = cast(HTTPException, exc)
-    problem = _HTTP_PROBLEMS.get(error.status_code) or Problem(
-        error.status_code, "request_error", "The request could not be processed."
+    problem = _HTTP_PROBLEMS.get(error.status_code) or replace(
+        REQUEST_ERROR, status=error.status_code
     )
     return problem_response(problem, headers=error.headers)
 

@@ -13,6 +13,7 @@ from app.main import create_app
 from app.shared.config import Settings
 from app.shared.database import Database
 from app.shared.logs import request_id_var
+from tests.onboarding.fakes import FakeExtractor
 from tests.shared.fakes import FakeDatabase
 
 ORIGIN = "http://localhost:8080"
@@ -62,7 +63,9 @@ def _add_test_routes(app: FastAPI) -> None:
 
 @pytest.fixture
 async def client() -> AsyncGenerator[httpx.AsyncClient]:
-    app = create_app(Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()))
+    app = create_app(
+        Settings(allowed_origins=(ORIGIN,)), cast(Database, FakeDatabase()), FakeExtractor()
+    )
     _add_test_routes(app)
     # With the default `raise_app_exceptions=True`, a test fails if an error leaves the app,
     # where Uvicorn would log it and answer without the CORS headers.
@@ -218,7 +221,7 @@ async def test_each_request_gets_its_own_id_and_the_client_cannot_choose_it(
 async def test_startup_and_shutdown_pass_through_the_middleware() -> None:
     # The other tests send HTTP requests only; the server also sends lifespan events.
     database = FakeDatabase()
-    app = create_app(Settings(), cast(Database, database))
+    app = create_app(Settings(), cast(Database, database), FakeExtractor())
     incoming = iter(["lifespan.startup", "lifespan.shutdown"])
     sent: list[str] = []
 
@@ -237,7 +240,7 @@ async def test_startup_and_shutdown_pass_through_the_middleware() -> None:
 async def test_the_browser_can_read_the_request_id(client: httpx.AsyncClient) -> None:
     response = await client.get("/health")
 
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"].startswith("X-Request-ID")
 
 
 @pytest.mark.parametrize(("path", "status"), [("/health", 200), ("/boom", 500), ("/none", 404)])

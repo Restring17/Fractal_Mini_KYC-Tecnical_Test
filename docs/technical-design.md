@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.7 · **Status:** approved
+**Version:** 1.8 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -20,6 +20,7 @@
 | 1.5 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-16: image limits (25 megapixels, 4:1 proportions) and damaged files are reported as `unsupported_format`; YuNet 2026may export for OpenCV 5, minimum score 0.8, one shared detector behind a lock; a single `ImageInspector` port covers sharpness and face |
 | 1.6 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-17: prompt v0.3 (system instruction, no document format), 256 output tokens and `MINIMAL` thinking; 15 s limit on the whole model call and no retries; patterns use `[0-9]` because `\d` also matches other alphabets; 74 characters per name part, to fit `VARCHAR(150)`; image metadata removed before sending; no personal data in extraction errors |
 | 1.7 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-13: `requestId` in every error; codes for framework errors (`method_not_allowed`, `request_error`); unexpected errors handled by a middleware inside CORS; JSON logs without exception messages or query strings, masked in the formatter |
+| 1.8 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-18: upload limit in a route class and uploads kept in memory; strict email format; the attempt date is the day in Lima; 5 s limit on database operations; at most 3 threads for image work; `Retry-After: 30` |
 
 ---
 
@@ -201,7 +202,7 @@ Model decisions:
 - **Which attempt feeds the customer data:** created with the first attempt and only overwritten by a later **Verified** attempt, because that is the reading I trust most. A bad reading never overwrites a good name.
 - **Exact search** by DNI or email (no `LIKE '%…%'`) to use the indexes. Enough for an operator looking for a specific person.
 - **Email is normalised** (trimmed and lower-cased) before validation, storage and comparison. Otherwise `Ana@x.com` and `ana@x.com` would raise a false "email mismatch" flag (RF-VER-08).
-- Timestamps in **UTC** (`DATETIME(3)`); the UI shows them in Lima time.
+- Timestamps in **UTC** (`DATETIME(3)`); the UI shows them in Lima time. The **attempt date** used by the age and expiry rules is the day in Lima: with the UTC day, they would be a day off after 19:00.
 - **The FAQ is not in the database:** it is a versioned JSON file in the repo (`faq_chat/data/faq.es.json`, ≥ 20 entries, RF-FAQ-02) whose embeddings are computed at startup in a single batch call. It is the SRS "FAQ entry" (2.3). If the FAQ grew or were edited from a UI, it would move to a `faq_entry` table.
 - No image table: **RF-REG-06**.
 
@@ -352,6 +353,10 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 
 Unexpected errors are caught by `RequestContextMiddleware`, inside the CORS middleware. FastAPI runs a handler for `Exception` outside it: its 500 would have no CORS headers, so the browser would hide the `code` from the frontend. If the response has already started, the error is raised again and the server closes the connection.
 
+A `4xx` or a `503` means that nothing was recorded. After a `500`, the attempt may have been recorded if the database answered too late.
+
+The size limit is a route class that stops reading the body just above 5 MB, and the file is then limited to exactly 5 MB. FastAPI's `max_body_size` answers in plain text when the declared size is too large, so it is not used. Starlette moves files over 1 MB to a temporary file by default; its threshold is raised above the request limit, so the image never reaches the disk.
+
 A domain rejection (under age, low score) is **not** an HTTP error: it is a `201` with `status: REJECTED`, because the attempt is recorded.
 
 ## 7 HOW EACH RNF IS MET
@@ -394,7 +399,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
 | A09 Logging | Traceability without leaks | Structured logs with a server-generated correlation ID; masked DNI; no query strings, exception messages or images; one JSON line per record, so a request cannot forge log lines |
-| File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; never written to disk |
+| File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; at most 3 threads for image work, because a 25-megapixel image takes about 170 MB; never written to disk |
 | LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^[0-9]{8}$`, check digit `^[0-9]$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
 | LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
 | Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); it is re-encoded before it goes to Gemini, which removes its metadata (such as the location); extraction errors never quote the model's answer; Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention |

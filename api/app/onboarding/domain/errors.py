@@ -1,4 +1,4 @@
-"""Reasons why a submission cannot be evaluated. Nothing is recorded when one is raised."""
+"""Reasons why a submission cannot be evaluated or recorded."""
 
 
 class UnsupportedImageError(Exception):
@@ -22,3 +22,7 @@ class ExtractionUnavailableError(Exception):
 
     The message says what failed, never what was read from the document.
     """
+
+
+class PersistenceError(Exception):
+    """The database failed or did not answer in time (RF-REG-08)."""

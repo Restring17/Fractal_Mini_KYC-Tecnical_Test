@@ -1,0 +1,123 @@
+"""Input and output of the onboarding API (the OpenAPI contract)."""
+
+from datetime import date, datetime
+from typing import Annotated, Self
+
+from email_validator import EmailNotValidError, validate_email
+from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+from pydantic_core import PydanticCustomError
+
+from app.onboarding.domain.attempt import RecordedAttempt
+from app.onboarding.domain.checks import CheckType
+from app.onboarding.domain.evaluation import AttemptStatus, ReasonCode
+from app.onboarding.domain.rules import FlagType
+
+
+def _normalise_email(value: str) -> str:
+    """Trim and lower-case before validating, so that case never raises an email flag.
+
+    Pydantic's `EmailStr` is not used because it also accepts `Ana <ana@example.com>`.
+    """
+    try:
+        return validate_email(value.strip().lower(), check_deliverability=False).normalized
+    except EmailNotValidError:
+        # Not chained, and with a fixed text: the original message can quote the email.
+        raise PydanticCustomError("invalid_email", "The email address is not valid") from None
+
+
+Email = Annotated[str, AfterValidator(_normalise_email)]
+
+
+class _Response(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class CheckResponse(_Response):
+    type: CheckType
+    passed: bool
+    points: int
+    max_points: int
+
+
+class DocumentResponse(_Response):
+    """Data read from the document. `null` means that the field could not be read."""
+
+    full_name: str
+    dni: str
+    check_digit: str | None
+    birth_date: date | None
+    expiry_date: date | None
+
+
+class VerificationResponse(_Response):
+    """A recorded attempt. `createdAt` is in UTC."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                    "email": "ana@example.com",
+                    "status": "VERIFIED",
+                    "reason": "MEETS_VERIFICATION",
+                    "score": 100,
+                    "checks": [
+                        {"type": "CHECK_DIGIT", "passed": True, "points": 35, "maxPoints": 35},
+                        {"type": "NAME", "passed": True, "points": 30, "maxPoints": 30},
+                        {"type": "FACE", "passed": True, "points": 20, "maxPoints": 20},
+                        {"type": "SHARPNESS", "passed": True, "points": 15, "maxPoints": 15},
+                    ],
+                    "flags": [],
+                    "document": {
+                        "fullName": "ANA QUISPE",
+                        "dni": "41326541",
+                        "checkDigit": "5",
+                        "birthDate": "1990-01-31",
+                        "expiryDate": "2030-01-31",
+                    },
+                    "createdAt": "2026-11-29T15:30:00.250000Z",
+                }
+            ]
+        }
+    )
+
+    id: str
+    email: str
+    status: AttemptStatus
+    reason: ReasonCode
+    score: int
+    checks: list[CheckResponse]
+    flags: list[FlagType]
+    document: DocumentResponse
+    created_at: datetime
+
+    @classmethod
+    def from_recorded(cls, recorded: RecordedAttempt) -> Self:
+        attempt = recorded.attempt
+        document, evaluation = attempt.reading.document, attempt.evaluation
+        return cls(
+            id=recorded.public_id,
+            email=attempt.email,
+            status=evaluation.status,
+            reason=evaluation.reason,
+            score=evaluation.score,
+            checks=[
+                CheckResponse(
+                    type=check.check_type,
+                    passed=check.passed,
+                    points=check.points,
+                    max_points=check.max_points,
+                )
+                for check in evaluation.checks
+            ],
+            flags=list(evaluation.flags),
+            document=DocumentResponse(
+                full_name=document.full_name,
+                dni=document.dni,
+                check_digit=document.check_digit,
+                birth_date=document.birth_date,
+                expiry_date=document.expiry_date,
+            ),
+            created_at=recorded.created_at,
+        )

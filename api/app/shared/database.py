@@ -5,7 +5,7 @@ health check reports it instead of the process crashing in a restart loop.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Protocol, cast
 
@@ -16,7 +16,15 @@ from fastapi import Request
 from app.shared.config import Settings
 
 
+class Cursor(Protocol):
+    async def execute(self, query: str, args: tuple[object, ...] | None = None) -> int: ...
+
+    async def fetchall(self) -> Sequence[tuple[object, ...]]: ...
+
+
 class Connection(Protocol):
+    def cursor(self) -> AbstractAsyncContextManager[Cursor]: ...
+
     async def ping(self, reconnect: bool = ...) -> None: ...
 
 
@@ -60,6 +68,12 @@ class Database:
             charset="utf8mb4",
             autocommit=True,
         )
+
+    def connection(self) -> AbstractAsyncContextManager[Connection]:
+        """Borrow a connection from the pool."""
+        if self._pool is None:
+            raise RuntimeError("The database pool is not open")
+        return self._pool.acquire()
 
     async def ping(self) -> bool:
         """Return True if a connection can be acquired and answers a ping."""

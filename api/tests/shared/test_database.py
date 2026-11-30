@@ -29,6 +29,11 @@ async def test_ping_is_false_before_connecting() -> None:
     assert await Database(_settings()).ping() is False
 
 
+async def test_a_connection_cannot_be_borrowed_before_connecting() -> None:
+    with pytest.raises(RuntimeError, match="not open"):
+        Database(_settings()).connection()
+
+
 async def test_ping_is_true_when_the_connection_answers() -> None:
     database = Database(_settings(), pool_factory=RecordingPoolFactory(FakePool()))
     await database.connect()
