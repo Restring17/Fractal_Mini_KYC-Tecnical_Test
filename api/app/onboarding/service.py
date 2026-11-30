@@ -5,9 +5,18 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.onboarding.domain.attempt import Attempt, RecordedAttempt
-from app.onboarding.domain.evaluation import Evaluation
+from app.onboarding.domain.errors import AttemptNotFoundError
+from app.onboarding.domain.evaluation import AttemptStatus, Evaluation
+from app.onboarding.domain.history import AttemptDetail, AttemptPage
 from app.onboarding.domain.models import AttemptContext, Reading
-from app.onboarding.ports import AttemptRepository, DocumentExtractor, ImageInspector
+from app.onboarding.ports import (
+    AttemptReader,
+    AttemptRepository,
+    DocumentExtractor,
+    ImageInspector,
+)
+
+PAGE_SIZE = 20  # RF-OPE-03
 
 # Fixed: Peru has no daylight saving time, and the slim image has no time zone database.
 _LIMA = timezone(timedelta(hours=-5))
@@ -62,3 +71,37 @@ class VerifyIdentity:
         )
         attempt = Attempt(email, reading, self._evaluate(reading, context))
         return await self._attempts.register(attempt)
+
+
+class ListAttempts:
+    """UC-02: one page of the history, newest first."""
+
+    def __init__(self, attempts: AttemptReader) -> None:
+        self._attempts = attempts
+
+    async def __call__(
+        self, *, status: AttemptStatus | None, search: str | None, page: int
+    ) -> AttemptPage:
+        """Return a page, counted from 1. After the last one, it has no attempts."""
+        return await self._attempts.list_attempts(
+            status=status, search=search, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE
+        )
+
+
+class GetAttemptDetail:
+    """UC-02: one attempt and the customer's other ones."""
+
+    def __init__(self, attempts: AttemptReader) -> None:
+        self._attempts = attempts
+
+    async def __call__(self, public_id: str) -> AttemptDetail:
+        """Return the attempt.
+
+        Raises:
+            AttemptNotFoundError: no attempt has that ID.
+            PersistenceError: the query failed.
+        """
+        detail = await self._attempts.find(public_id)
+        if detail is None:
+            raise AttemptNotFoundError
+        return detail

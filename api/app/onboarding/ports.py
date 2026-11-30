@@ -3,6 +3,8 @@
 from typing import Protocol
 
 from app.onboarding.domain.attempt import Attempt, RecordedAttempt
+from app.onboarding.domain.evaluation import AttemptStatus
+from app.onboarding.domain.history import AttemptDetail, AttemptPage
 from app.onboarding.domain.models import ExtractedDocument, ImageAnalysis
 
 
@@ -40,7 +42,7 @@ class DocumentExtractor(Protocol):
 
 
 class AttemptRepository(Protocol):
-    """Reads and records attempts. Every method raises `PersistenceError` if it fails."""
+    """What UC-01 needs to record an attempt. Every method raises `PersistenceError` if it fails."""
 
     async def previous_emails(self, dni: str) -> frozenset[str]:
         """Return the emails of the previous attempts of a DNI (RF-VER-08)."""
@@ -48,4 +50,21 @@ class AttemptRepository(Protocol):
 
     async def register(self, attempt: Attempt) -> RecordedAttempt:
         """Record the customer, attempt, checks and flags, all or nothing (RF-REG-04)."""
+        ...
+
+
+class AttemptReader(Protocol):
+    """What the operator reads (UC-02). Every method raises `PersistenceError` if it fails."""
+
+    async def list_attempts(
+        self, *, status: AttemptStatus | None, search: str | None, limit: int, offset: int
+    ) -> AttemptPage:
+        """Return the matching attempts, newest first (RF-OPE-01, RF-OPE-03 to RF-OPE-05).
+
+        `search` is an exact DNI or a normalised email. `None` means no filter.
+        """
+        ...
+
+    async def find(self, public_id: str) -> AttemptDetail | None:
+        """Return one attempt and the customer's other ones (RF-OPE-06, RF-OPE-07)."""
         ...

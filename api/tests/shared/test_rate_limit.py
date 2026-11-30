@@ -333,10 +333,11 @@ def _preflight(client: httpx.AsyncClient) -> Any:
 
 
 def _get(client: httpx.AsyncClient) -> Any:
-    return client.get(SUBMISSIONS)
+    # An invalid page, so it never reaches the database.
+    return client.get(SUBMISSIONS, params={"page": 0})
 
 
-@pytest.mark.parametrize(("send", "status"), [(_preflight, 200), (_get, 405)])
+@pytest.mark.parametrize(("send", "status"), [(_preflight, 200), (_get, INVALID)])
 async def test_only_post_requests_count(
     app: FastAPI, send: Callable[[httpx.AsyncClient], Any], status: int
 ) -> None:

@@ -25,3 +25,7 @@ async def test_a_lost_connection_is_a_persistence_error(error: Exception) -> Non
     assert caught.value.__cause__ is error
     with pytest.raises(PersistenceError):
         await repository.previous_emails("41326541")
+    with pytest.raises(PersistenceError):
+        await repository.list_attempts(status=None, search=None, limit=20, offset=0)
+    with pytest.raises(PersistenceError):
+        await repository.find("0f8fad5b-d9cb-469f-a165-70867728950e")

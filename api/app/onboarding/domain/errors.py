@@ -1,4 +1,4 @@
-"""Reasons why a submission cannot be evaluated or recorded."""
+"""Reasons why an attempt cannot be evaluated, recorded or read."""
 
 
 class UnsupportedImageError(Exception):
@@ -26,3 +26,7 @@ class ExtractionUnavailableError(Exception):
 
 class PersistenceError(Exception):
     """The database failed or did not answer in time (RF-REG-08)."""
+
+
+class AttemptNotFoundError(Exception):
+    """No recorded attempt has that public ID."""

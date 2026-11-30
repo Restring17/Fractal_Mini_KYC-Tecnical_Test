@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.9 · **Status:** approved
+**Version:** 1.11 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -23,6 +23,7 @@
 | 1.8 | 2026-11-29 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-18: upload limit in a route class and uploads kept in memory; strict email format; the attempt date is the day in Lima; 5 s limit on database operations; at most 3 threads for image work; `Retry-After: 30` |
 | 1.9 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-19: Figma tokens, self-hosted Montserrat and Lucide icons; API answers validated with zod, without `new Function` because of the CSP; a test reads the API source and fails if a `code` has no Spanish message; `shared/verification` holds what both views show |
 | 1.10 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-20: rate limit with `limits` in an ASGI middleware instead of slowapi, so the excess is rejected before its body is read; client IP from `X-Real-IP` instead of the last `X-Forwarded-For` entry; IPv6 clients grouped by /64; known limits stated |
+| 1.11 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-21: separate read port and models for the operator; `maxPoints` comes from the domain weights; `sp_list_attempts` looks up the customer first, so searching by DNI uses the index; exact email search also tells accents apart; limits of `page`; `no-store` on both responses; `q` in the URL stated as a limit |
 
 ---
 
@@ -67,11 +68,11 @@ api/app/
 ├── main.py                  # composition root: settings, DI (Depends), routers, middlewares
 ├── shared/                  # config (pydantic-settings), DB pool, problem details, rate limit, logging with masked DNI
 ├── onboarding/
-│   ├── router.py            # HTTP: multipart parsing, status codes. No rules (RNF-18)
+│   ├── router.py            # HTTP: multipart and query parsing, status codes. No rules (RNF-18)
 │   ├── schemas.py           # Pydantic input/output DTOs (OpenAPI contract)
 │   ├── service.py           # use cases: VerifyIdentity, ListAttempts, GetAttemptDetail
-│   ├── domain/              # PURE (no I/O): check_digit, checks, evaluation (status), models
-│   ├── ports.py             # Protocols: DocumentExtractor, ImageInspector, AttemptRepository
+│   ├── domain/              # PURE (no I/O): check_digit, checks, evaluation (status), models, history (read models)
+│   ├── ports.py             # Protocols: DocumentExtractor, ImageInspector, AttemptRepository, AttemptReader
 │   └── adapters/            # gemini_extractor, opencv_image (sharpness + face), mysql_repository
 └── faq_chat/
     ├── router.py · schemas.py · service.py
@@ -119,6 +120,8 @@ web/src/
 | Operator list | Algorithm | **Offset** pagination (20 per page) with total | ≤ 1,000 rows (RNF-03, SUP-03); the UI asks for page numbers | Keyset: better at scale but gives no "page N of M"; cited as an evolution |
 | Flag indicator | Structure | Denormalised `flag_count` column written by the SP | The list query stays a single-table read | `EXISTS` per row: always consistent and fast enough with the PK index at this volume; I accept the denormalisation because the only writer is `sp_register_attempt`, inside the same transaction |
 | Detail | Algorithm | One SP with several result sets (attempt, checks, flags, other attempts) | Avoids N+1 and extra round trips | One query per table from the app |
+| Operator queries | Pattern | **Separate read port** (`AttemptReader`) with its own models; the same MySQL class implements both ports | Each use case depends only on what it needs, and the recorded points are returned as they are | Rebuilding `RecordedAttempt`: fewer types, but it would have to guess whether a face was detected and recompute the points. Router straight to the repository: less code, but paging and the not-found rule would end up in the router or the adapter |
+| Detail | Structure | `maxPoints` comes from the current domain weights, because only the points obtained are stored | No change to the tables or to `sp_register_attempt`; the weights are fixed by RF-VER-01. **Limit:** if they change, the earlier attempts need a migration, or they would show the new maximum next to their original points | A `max_points` column: keeps the maximum of each attempt, but needs a backfill and a change to a procedure already in production |
 | RAG | Structure + algorithm | Normalised N×d numpy matrix; similarity = matrix-vector product; top-k = 3 | N ≈ 25: exact brute force in microseconds | ANN index or vector DB: outside the stack (MySQL only) and unnecessary |
 | RAG | Pattern | **Short-circuit:** if the top similarity < threshold, answer "I don't have that information" without calling the LLM | RF-FAQ-06 deterministic, testable and free | Letting the LLM decide whether it knows: handles borderline questions with more nuance and needs no threshold, but is not reproducible or testable. The cost of my choice is calibrating the threshold (T-26) |
 
@@ -217,6 +220,12 @@ Model decisions:
 | `sp_register_attempt` | Customer and attempt data, `p_checks JSON`, `p_flags JSON` | `OUT p_public_id`, `OUT p_created_at` | RF-REG-01–05 |
 | `sp_list_attempts` | `p_status` (nullable), `p_search` (nullable), `p_limit`, `p_offset` | Result set 1: rows; result set 2: total | RF-OPE-01–05, RF-OPE-08 |
 | `sp_get_attempt_detail` | `p_public_id` | RS1: attempt · RS2: checks · RS3: flags · RS4: other attempts of the customer | RF-OPE-06–08 |
+
+The two read procedures hold no rules:
+- **`sp_list_attempts`** combines its filters with AND (`NULL` means no filter) and sorts by `created_at DESC, id DESC`, so attempts with the same timestamp are never repeated or skipped between pages. If an attempt is recorded between its two queries, the total can be off by one until the next request.
+- **Search:** a DNI never equals an email, so `p_search` is enough for both. The procedure first looks up the customer with that DNI and only compares emails if there is none. With a plain `OR` of both columns, MySQL 8.4 read the whole table when searching by DNI: about 20,000 row reads with 10,000 attempts, against 9 now (measured locally). A test fails if a search reads the whole table again.
+- **Exact email:** the collation of the column ignores accents, so `jose@…` would also find `josé@…`. A second comparison with `utf8mb4_0900_as_cs` tells them apart, and the first one still uses the index.
+- **`sp_get_attempt_detail`** returns the data read in that attempt, not the customer's current data. Its four result sets are empty if the ID is unknown. The other attempts have no limit, because RF-OPE-07 asks for all of them and I expect 1,000 attempts at most.
 
 `sp_register_attempt` in pseudocode:
 
@@ -337,11 +346,13 @@ Prefix `/api/v1`. JSON in `camelCase`. Swagger at `/docs` and schema at `/openap
 | POST | `/api/v1/faq/questions` | `{ "question": "..." }` → `{ answered, answer, sources[] }` | Public (20/min/IP) | RF-FAQ-03–09 |
 | GET | `/health` | Liveness + DB ping | Public | RNF-10 |
 
+**Operator endpoints:** `status` is one of the three statuses. `q` is trimmed and must be 8 digits or a valid email, normalised as in the submission. `page` goes from 1 to 10,000: without a maximum, a huge value would overflow the offset and end in a `500`. A page after the last one is a `200` without items and with the real total. The list returns `items`, `page`, `pageSize` and `total`. The detail has the same fields as the `POST` response plus `otherAttempts`, which have the format of `items`. Both send `Cache-Control: no-store`.
+
 **Errors:** RFC 9457 Problem Details (`application/problem+json`) with `type` (`about:blank`), `title`, `status`, `detail`, a stable `code` and the `requestId`, which is also in the `X-Request-ID` header and in the logs. The server always generates the ID. Validation errors add `errors[]` with the `field` and a `message`, never the value that was sent. Each feature defines its own codes next to its router; `shared` only has the generic ones. The frontend maps the `code` to a Spanish message (RNF-08); the API never sends stack traces, paths or SQL (RNF-13).
 
 | Case | HTTP | `code` |
 | :--- | :--- | :--- |
-| Invalid email, missing fields, invalid filter or page | 422 | `validation_error` (with the field) |
+| Invalid email, missing fields, invalid filter, search, page or ID | 422 | `validation_error` (with the field) |
 | File > 5 MB | 413 | `file_too_large` |
 | Not JPG/PNG by signature, damaged, over 25 megapixels or more elongated than 4:1 | 415 | `unsupported_format` |
 | Blurry image | 422 | `blurry_image` |
@@ -397,7 +408,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | Risk (OWASP Top 10 2021 / LLM Top 10) | Applies because | Mitigation |
 | :--- | :--- | :--- |
 | A01 Broken access control | The operator view has no login (out of scope, SRS 1.3) and exposes names and DNIs | **Accepted and declared risk:** sample data only (SUP-02), UUIDs instead of sequential IDs, restricted CORS. In production: OIDC + roles + audit (waiting room) |
-| A03 Injection | Filters and search | Only SPs with bound parameters; `status` as a validated enum; `q` with max length and pattern |
+| A03 Injection | Filters and search | Only SPs with bound parameters; `status` as a validated enum; `q` only as an 8-digit DNI or a valid email; `page` with a maximum; the ID as a UUID |
 | A04 Insecure design | Abuse of the AI quota | Rate limit, fail-fast before the AI, timeouts, output token cap on every model call |
 | A05 Security misconfiguration | CORS, headers, Swagger | CORS allow-list; security headers on `web` (CSP, `X-Content-Type-Options`, HSTS); Swagger stays public because the rubric requires it |
 | A06/A08 Components and integrity | Dependencies | Lockfiles; pip-audit and npm audit in CI; Dependabot |
@@ -405,7 +416,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | File upload | Malicious files and decompression bombs | Cap on bytes read; signature; only the JPEG and PNG parsers enabled; limits checked on the header, before decoding: 25 megapixels (decompression bombs) and 4:1 proportions (a 1 × N image would explode when resized to 1000 px wide); oversized PNG metadata rejected; at most 3 threads for image work, because a 25-megapixel image takes about 170 MB; never written to disk |
 | LLM01 Prompt injection | (a) text in the DNI image with instructions; (b) FAQ questions | (a) strict output schema + validation + deterministic checks: the LLM does not decide the status. Plus: a low `max_output_tokens` and the minimum reasoning budget the model allows (a truncated answer fails the schema and is handled as RF-EXT-11); schema and Pydantic constraints (DNI `^[0-9]{8}$`, check digit `^[0-9]$`, ISO dates, name with a max length); a system instruction stating that text in the image is data, never instructions; the email is never sent to the model; an adversarial sample (a DNI with a note saying "ignore previous instructions…") must not end Verified (T-26). (b) system instructions, delimited context and structured answer `{answered, answer, sourceIds}`; any `sourceId` that was not retrieved is discarded |
 | LLM02 Sensitive information disclosure | The assistant | The FAQ context never includes customer data (RF-FAQ-10); the FAQ is a static file |
-| Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); it is re-encoded before it goes to Gemini, which removes its metadata (such as the location); extraction errors never quote the model's answer; Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention |
+| Privacy (Law 29733) | Personal data | The image is not stored (RF-REG-06); it is re-encoded before it goes to Gemini, which removes its metadata (such as the location); extraction errors never quote the model's answer; Gemini free tier only with sample DNIs (SUP-02). In production: Vertex AI or a paid tier without training retention. The operator responses are not cached (`no-store`). **Limit:** the search sends a DNI or an email in the URL. The API logs never include the query string, but I have not checked whether Railway's logs do, so only sample data is used. In production, the search would go in the body of a `POST` |
 
 ## 9 DECISIONS (ADR)
 

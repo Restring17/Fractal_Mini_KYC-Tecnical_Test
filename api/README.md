@@ -38,7 +38,7 @@ uv run mutmut run && uv run mutmut results
 ```
 
 mutmut mutates only `app/onboarding/domain/` (checks, rules and status) and runs the domain tests
-against each mutant. The target is a mutation score of at least 80%. Last run (T-15): 191 of 194
+against each mutant. The target is a mutation score of at least 80%. Last run (T-21): 191 of 194
 mutants killed (98.5%). The 3 survivors drop `strict=True` from the `zip` in the check digit; they
 are equivalent because the number is already validated to be exactly 8 digits. It runs locally,
 not in CI: the full suite already gates every PR, and the mutation score is a report.
