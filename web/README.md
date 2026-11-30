@@ -40,7 +40,7 @@ Security headers live in `nginx/security-headers.inc.template`.
 ```
 src/
 ├── app/        # router, providers, layout, not-found page
-├── features/   # onboarding (customer), operator; faq-chat arrives with T-25
+├── features/   # onboarding (customer), operator, faq-chat (assistant in the customer view)
 └── shared/     # typed HTTP client, zod setup, UI components, verification (schemas, labels and what both views show)
 ```
 
@@ -54,4 +54,6 @@ src/
   `File` inside a form. `api.test.ts` checks the form.
 - jsdom has no modal dialogs, so `src/test/setup.ts` replaces `showModal` and `close`. Check the
   focus and the Escape key in a browser.
+- The assistant's history needs `position: relative`. Without it, its `sr-only` texts make the whole
+  dialog scroll. jsdom has no layout, so check it in a browser, with several answers.
 - jsdom does not apply the CSS, so the operator's table and cards are both visible in the tests.

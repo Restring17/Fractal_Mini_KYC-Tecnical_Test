@@ -44,7 +44,8 @@ export function Layout() {
       <main id="main" className={`${container} flex-1 pt-4 pb-6 md:py-8`}>
         <Outlet />
       </main>
-      <footer className={`${container} pb-4`}>
+      {/* On a phone, the status must not go under the assistant's button. */}
+      <footer className={`${container} pr-40 pb-4`}>
         <ApiStatus />
       </footer>
     </div>

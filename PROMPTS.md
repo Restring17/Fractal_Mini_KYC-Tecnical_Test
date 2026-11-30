@@ -1070,7 +1070,51 @@ Sí, con las 10
 
 Claude wrote each part's tests before its code. They failed first because the modules, the settings or the new `create_app` parameter did not exist. One adapter test then failed because it expected `thinkingLevel`, and the SDK sends `thinking_level`; the test was corrected. Claude also made 72 deliberate changes to the code, in a copy outside the repository, and the tests detected 69. Of the other three, one was a real gap: no test checked that the generator used `GEMINI_MODEL` and not the embedding model. For the second, the order of ties, the test's list was too short to show a difference. The third replaced an ordered collection with a `set`, whose order changes between runs, so two sources could match by chance. Claude strengthened the three tests and repeated only those changes; all three were detected. The last test now uses three sources, but a `set` can still give the right order by chance.
 
-Result: 121 more tests, 681 in total, 100% branch coverage, with ruff, Pyright, import-linter and pip-audit clean. The web's 153 tests and its type check pass; this task does not change the web. With real requests, the four questions gave the expected result (section 1.2) and used 8 of the 10 requests. They called the use case and its adapters, not the HTTP endpoint. The Docker image also ran without network or MySQL, so without calling Gemini: it started and logged that the assistant was not ready, a question got a `503` with `Retry-After: 30`, a blank one a `422` and a 17,000-byte body a `413`, and the question was not in the log. mutmut was not repeated, because the `onboarding` domain did not change. **The evaluation is not fully independent:** Claude did not open the test questions to write the prompt, and the script for the real requests only compared them with its own four, without showing them. But Claude's handoff notes described two of the test questions (q16 and q38), and it had read them before writing the prompt. The rule "An entry on a similar topic is not enough" is general, but it resembles q38, so I cannot rule out an influence. Claude also worked with all 44 questions in T-23. **Not checked:** the quality of the answers, the threshold and the resistance to injection (T-26), how the quota counts the 27 entries, the endpoint with the real Gemini, the assistant on Railway, the recovery after a real failure at startup (only with fakes), and an independent code review.
+Result: 121 more tests, 681 in total, 100% branch coverage, with ruff, Pyright, import-linter and pip-audit clean. The web's 153 tests and its type check pass; this task does not change the web. With real requests, the four questions gave the expected result (section 1.2) and used 8 of the 10 requests. They called the use case and its adapters, not the HTTP endpoint. The Docker image also ran without network or MySQL, so without calling Gemini: it started and logged that the assistant was not ready, a question got a `503` with `Retry-After: 30`, a blank one a `422` and a 17,000-byte body a `413`, and the question was not in the log. mutmut was not repeated, because the `onboarding` domain did not change. **The evaluation is not fully independent:** Claude did not open the test questions to write the prompt, and the script for the real requests only compared them with its own four, without showing them. But Claude's handoff notes described two of the test questions (q16 and q38), and it had read them before writing the prompt. The rule "An entry on a similar topic is not enough" is general, but it resembles q38, so I cannot rule out an influence. Claude also worked with all 44 questions in T-23. **Not checked:** the quality of the answers, the threshold and the resistance to injection (T-26), how the quota counts the 27 entries, the endpoint with the real Gemini, a question to the assistant on Railway, the recovery after a real failure at startup (only with fakes), and an independent code review.
+
+After merging the PR, I sent the startup log of the `api` service on Railway:
+
+```text
+Si ya fusione
+
+[Pasted startup log of the `api` service on Railway: migrations, complete startup and `GET /health` 200, without assistant warnings]
+
+Ahi esttan los logs, no aparecio error en  FAQ. Cierras sesion para seguir con el T-25
+```
+
+The log has `Application startup complete` and does not have `FAQ assistant not ready`. This suggests that the embeddings were computed, but no message confirms it. No question was sent on Railway for this check.
+
+#### T-25 — FAQ assistant widget
+
+**Purpose:** let customers ask the T-24 assistant from their view, and show the answer with its sources.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-25. Incluye en su PR lo pendiente de T-24 en PROMPTS.md.
+```
+
+Claude read the web code and the API contract, and checked in the code that CORS already allows a `POST` with JSON. The mockup does not have the widget (T-30 adds it). Claude compared three layouts: (A) a floating button that opens a modal panel, (B) a floating non-modal chat and (C) a fixed card in the page. It recommended A, and I chose it with one of the buttons it offered:
+
+```text
+A: panel modal
+```
+
+Claude then wrote the design. The rest was its proposal: a history only in memory, 500 characters counted like the API, a 20-second limit in the browser, no automatic retries, Enter to send, the privacy notice next to the field and no changes to the API. I approved it:
+
+```text
+Sí, apruebo
+```
+
+**Outcome:** the widget works as in the design (technical design, section 6), with no new dependencies and no changes to the API. Claude checked the API's schema before the design: it accepts 500 simple emojis and rejects 501, but `maxLength` counts each of them as two. The text that says when to try again moved to `shared`, and the form's messages did not change. I did not review the plan separately; Claude went on to write it and the code after I approved the design.
+
+Claude wrote each part's tests before its code. The first three test files could not run, because the modules did not exist. Of the first 25 panel tests, 23 failed because the assistant's button did not exist. The other two check that the other views do not have it, so they passed from the start; adding the assistant to those views makes them fail.
+
+Claude also made 66 deliberate changes in a copy outside the repository. Its first run was not valid: the copy had left out files of the dependencies, so the tests could not start. It fixed the copy and repeated the run, and the tests detected 62. Of the other four, three showed gaps: the `Accept` header (not tested before this task either), the new line from the Enter that sends the question, and the scroll to the last turn instead of the first one. A stronger assertion, a new test and a scroll test with two turns now cover them, and all three are detected. The fourth only changes the counter's colour. The other changes were not repeated.
+
+The browser check, with a simulated API, found three layout problems that jsdom cannot show. At 360 px, the button covered the end of the last card, and its area overlapped the space that the longest status text of the footer needs. Claude reserved space for both. With several answers, opening the panel again scrolled the whole dialog by 330 px and hid its header and the Close button: a screen reader text with absolute position was outside the history's scroll area. Claude measured the cause before fixing it with `position: relative`. After the fix, with three answers and the panel opened again, the header and the form stayed in place, without horizontal scroll, at 360, 768, 1024 and 1440 px.
+
+Result: 60 more tests, 213 in total, 98.88% branch coverage, with lint, types and build clean. The build warns that the JavaScript file is larger than 500 kB, as it already did: it went from 521.69 to 528.80 kB (162.39 kB with gzip). In the desktop app's built-in browser, Enter opened the panel and the focus went to its title; Escape closed it and returned the focus to the button. An error that arrived with the panel closed was there when it opened again, and a question without an answer stopped after 20 s. These checks were made before the `position: relative` fix, except for the return of the focus after Escape, which was also checked after it. The API's tests were not repeated, because the API did not change. This task made no calls to Gemini and sent no questions on Railway. **Not checked:** the widget with the real API or Gemini, the preflight on Railway, the widget in Docker with its CSP, other browsers (in Safari, a click may not focus the button, so the focus may not return to it), a real phone with its keyboard, a real IME, a screen reader, an automated accessibility audit (T-27), and an independent code review.
 
 ## 3. Where I pushed back on the AI
 
