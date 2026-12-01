@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -36,6 +36,30 @@ describe('routes', () => {
 
     expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/')
+  })
+
+  it.each([
+    ['/', 'Verifica tu identidad · KYC'],
+    ['/operator', 'Historial de verificaciones · KYC'],
+    ['/does-not-exist', 'Página no encontrada · KYC'],
+  ])('gives %s its own page title', async (path, title) => {
+    renderApp(path)
+
+    await waitFor(() => {
+      expect(document.title).toBe(title)
+    })
+  })
+
+  it('changes the only page title with the view', async () => {
+    const user = userEvent.setup()
+    renderApp('/')
+
+    await user.click(await screen.findByRole('link', { name: 'Operador' }))
+
+    await waitFor(() => {
+      expect(document.title).toBe('Historial de verificaciones · KYC')
+    })
+    expect(document.head.querySelectorAll('title')).toHaveLength(1)
   })
 
   it('offers a skip link to the main content', async () => {

@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.16 · **Status:** approved
+**Version:** 1.17 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -29,6 +29,7 @@
 | 1.14 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-24: the API starts even if the FAQ embeddings fail, and a later question tries again; contract, limits and prompt of the assistant; the Gemini error handling and the body size limit move to `shared` |
 | 1.15 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-25: assistant in a modal panel of the customer view; history in memory, limits and errors in the browser |
 | 1.16 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-26: face searched in four orientations and sharpness measured on the text next to it, after 2 of 3 blurry montages on a sharp background ended Verified; the claim that the impact was bounded is corrected; calibrated thresholds; FAQ with top-k = 8 and prompt v0.2; ON-05 not met (75% of the in-domain questions) |
+| 1.17 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-27: a title for each page, buttons that keep the focus, and more contrast for the placeholder of a field with an error |
 
 ---
 
@@ -396,7 +397,7 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 | RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 8; embeddings precomputed at startup (or by a later question, if that failed) | 20 questions against the deployment |
 | RNF-05 | Pydantic schemas with examples and per-endpoint error `responses` | Inspection of `/docs` |
 | RNF-06 | Mobile-first Tailwind; operator table as cards below 640 px, and with the email under the name below 1280 px | 360, 768 and 1440 px |
-| RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone | Lighthouse ≥ 90 on both views + keyboard walkthrough |
+| RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone. A title for each page. A button that stays on screen uses `aria-disabled` instead of `disabled`, so it keeps the focus; if it disappears when pressed, the focus moves to a nearby element | Lighthouse ≥ 90 on both views + keyboard walkthrough (results in the [README](../README.md#accessibility-and-responsive-layout-t-27)) |
 | RNF-08 | `code → Spanish message` map in the frontend | Test that iterates every `code` |
 | RNF-09, RNF-13 | Typed domain exceptions → Problem Details; middleware inside CORS for the unexpected; fixed texts, never the exception's | Tests with invalid input and failing AI fakes |
 | RNF-10 | `/health` with Railway's health check | Daily check |

@@ -45,7 +45,7 @@ export function OnboardingPage() {
   }
 
   function submit(submission: Submission) {
-    // The button is disabled on the next render, too late for a fast double click.
+    // The button stays enabled while it is processed, to keep the focus.
     if (isSubmitting.current) return
     isSubmitting.current = true
     verification.mutate(submission, {
@@ -73,6 +73,7 @@ export function OnboardingPage() {
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+      <title>Verifica tu identidad · KYC</title>
       <div className="lg:w-100 lg:shrink-0">
         <SubmissionForm
           control={control}

@@ -56,4 +56,7 @@ src/
   focus and the Escape key in a browser.
 - The assistant's history needs `position: relative`. Without it, its `sr-only` texts make the whole
   dialog scroll. jsdom has no layout, so check it in a browser, with several answers.
+- Each page sets its own `<title>`. `index.html` has none: with two, the browser uses the first one.
+- Headless Chromium does not match `@media (hover: hover)` by default, and Tailwind's `hover:` needs
+  it. Check hover styles in a normal window.
 - jsdom does not apply the CSS, so the operator's table and cards are both visible in the tests.
