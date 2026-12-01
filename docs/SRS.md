@@ -5,7 +5,7 @@
 > The **how** is in [technical-design.md](technical-design.md) and the **when** in [task-plan.md](task-plan.md).
 > Source: Fractal technical challenge DTP-L3-2026 (Developer Training Program, level 3).
 
-**Version:** 1.2 · **Status:** approved
+**Version:** 1.3 · **Status:** approved
 
 **ID legend.** IDs are stable and shared with the GitHub issues: `ON` business objective · `UC` use case · `RES` imposed constraint · `SUP` assumption · `DEP` external dependency · `RF` functional requirement · `RNF` non-functional requirement · `PA` open question.
 
@@ -18,6 +18,7 @@
 | 1.0 | 2026-11-28 | Adrian Ramírez | Approved (PA-02 and PA-03 still open) |
 | 1.1 | 2026-11-28 | Adrian Ramírez | Spike T-04: PA-02 answered for both formats; RF-VER-02 states that the check digit algorithm is not official |
 | 1.2 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | SUP-04: Claude Code drafts the FAQ and I review it; I write the test questions |
+| 1.3 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-26: sharpness is measured on the text next to the face (definition and RF-VER-04) |
 
 ---
 
@@ -69,6 +70,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 * **DNI:** Peruvian national identity document, issued by RENIEC. 8-digit number.
 * **Check digit:** character printed next to the DNI number, computed from the 8 digits. It detects reading errors; it is **not** an anti-fraud measure.
 * **Verification attempt:** each processed submission of email + image. A customer can have several.
+* **Sharpness:** variance of the Laplacian of the text to the right of the face. Without that text, it is measured on the centre of the image, and the face check fails.
 * **Check:** individual test on what was read (check digit, name, face, sharpness) that adds points.
 * **Reading score:** sum of the points of the passed checks, from 0 to 100. It measures how much to trust the reading, not the identity.
 * **Business rule:** eligibility condition (for example, being of legal age).
@@ -204,7 +206,7 @@ A digital bank wants to speed up customer registration. Today an operator review
 | **RF-VER-01** | The system SHALL compute the reading score as the sum of the points of the passed checks: consistent check digit (35), plausible name (30), face detected (20) and optimal sharpness (15). | Must | Medium | Test | ON-01 |
 | **RF-VER-02** | The system SHALL pass the check digit check when the digit read matches the one computed from the DNI number. RENIEC does not publish the algorithm: I use the community weighted modulo 11 variant (weights 3, 2, 7, 6, 5, 4, 3, 2 and the table 6, 7, 8, 9, 0, 1, 1, 2, 3, 4, 5), which matched 3 out of 3 real DNIs I checked locally. A mismatch adds a flag that sends the attempt to review (RF-VER-09); it never rejects it on its own. | Must | Medium | Test | ON-01 |
 | **RF-VER-03** | The system SHALL pass the name check when the name has at least two words made only of letters (including accents and ñ), apostrophes or hyphens. | Must | Low | Test | ON-01 |
-| **RF-VER-04** | The system SHALL pass the face check when at least one face is detected in the image. | Must | Medium | Test | ON-01 |
+| **RF-VER-04** | The system SHALL pass the face check when a face is detected with the text area to its right, in any of the four orientations of the image. | Must | Medium | Test | ON-01 |
 | **RF-VER-05** | The system SHALL pass the sharpness check when sharpness reaches the configured optimal threshold. | Must | Low | Test | ON-01 |
 | **RF-VER-06** | IF the holder is under 18 on the attempt date, THEN the system SHALL assign the status Rejected with the reason "under age". | Must | Medium | Test | UC-01 A8, ON-03 |
 | **RF-VER-07** | IF the expiry date is earlier than the attempt date, THEN the system SHALL add the flag "expired document". | Must | Low | Test | ON-03 |

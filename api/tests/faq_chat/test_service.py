@@ -6,12 +6,22 @@ import pytest
 from app.faq_chat.errors import AssistantUnavailableError
 from app.faq_chat.models import FaqAnswer, GeneratedAnswer
 from app.faq_chat.service import NO_INFORMATION, AskQuestion, AssistantLimits
-from tests.faq_chat.builders import ENTRIES, A, B, C, D
+from tests.faq_chat.builders import A, B, C, D, entry
 from tests.faq_chat.fakes import FakeEmbedder, FakeGenerator
 
 QUESTION = "¿Mi DNI 41326541 sirve?"
-# Cosines with the question (1, 0): 0.6, 1, 0 and 0.8.
-VECTORS = [[3.0, 4.0], [1.0, 0.0], [0.0, 1.0], [4.0, 3.0]]
+OTHERS = tuple(entry(name) for name in "efghi")
+ENTRIES = (A, B, C, D, *OTHERS)
+# Cosines with the question (1, 0): 0.6, 1, 0 and 0.8, and then between 0.45 and 0.1.
+VECTORS = [
+    [3.0, 4.0],
+    [1.0, 0.0],
+    [0.0, 1.0],
+    [4.0, 3.0],
+    *([1.0, float(y)] for y in (2, 3, 4, 6, 10)),
+]
+# Best first. C is the only one left out.
+RETRIEVED = [B, D, A, *OTHERS]
 
 
 class Clock:
@@ -48,26 +58,25 @@ class Assistant:
 # --- Answers. ---
 
 
-async def test_answers_with_the_three_most_similar_entries() -> None:
+async def test_answers_with_the_eight_most_similar_entries() -> None:
     assistant = Assistant(GeneratedAnswer(True, "Sí.", ("a", "d", "b")))
 
     answer = await assistant.ask(QUESTION)
 
     assert answer == FaqAnswer(True, "Sí.", (A, D, B))
     assert assistant.embedder.questions == [QUESTION]
-    # C is the only one left out.
-    assert assistant.generator.calls == [(QUESTION, [B, D, A])]
+    assert assistant.generator.calls == [(QUESTION, RETRIEVED)]
 
 
 async def test_below_the_threshold_the_generator_is_not_called() -> None:
-    assistant = Assistant(vectors=[[3.0, 4.0]] * 4, min_similarity=0.61)
+    assistant = Assistant(vectors=[[3.0, 4.0]] * len(ENTRIES), min_similarity=0.61)
 
     assert await assistant.ask(QUESTION) == NO_INFORMATION
     assert assistant.generator.calls == []
 
 
 async def test_at_the_threshold_the_generator_is_called() -> None:
-    assistant = Assistant(vectors=[[3.0, 4.0]] * 4, min_similarity=0.6)
+    assistant = Assistant(vectors=[[3.0, 4.0]] * len(ENTRIES), min_similarity=0.6)
 
     assert (await assistant.ask(QUESTION)).answered
     assert len(assistant.generator.calls) == 1
@@ -78,7 +87,7 @@ async def test_the_best_entry_decides_and_the_others_can_be_below_the_threshold(
 
     await assistant.ask(QUESTION)
 
-    assert assistant.generator.calls == [(QUESTION, [B, D, A])]
+    assert assistant.generator.calls == [(QUESTION, RETRIEVED)]
 
 
 def test_the_fixed_answer_suggests_contacting_the_bank() -> None:
@@ -185,7 +194,7 @@ async def test_a_wrong_number_of_embeddings_is_unavailable() -> None:
     """`gemini-embedding-2` returns a single embedding for a list of texts."""
     assistant = Assistant(vectors=[[1.0, 0.0]])
 
-    with pytest.raises(AssistantUnavailableError, match="Expected 4 embeddings, got 1"):
+    with pytest.raises(AssistantUnavailableError, match="Expected 9 embeddings, got 1"):
         await assistant.ask(QUESTION)
 
     assert assistant.generator.calls == []

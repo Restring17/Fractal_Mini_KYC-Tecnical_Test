@@ -14,7 +14,8 @@ from app.faq_chat.retrieval import FaqIndex, Match
 
 _logger = logging.getLogger(__name__)
 
-_TOP_K = 3
+# Questions that ask several things at once can leave the right entry out of the top 3 (T-26).
+_TOP_K = 8
 
 # Fixed, so the model never words it (RF-FAQ-06).
 NO_INFORMATION = FaqAnswer(
