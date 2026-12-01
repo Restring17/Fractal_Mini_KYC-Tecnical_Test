@@ -5,7 +5,7 @@
 > Cross-cutting rules come from my engineering baseline (SOLID, architecture proportional to complexity, ≥ 90% branch coverage, mutation testing, OWASP, strict validation). Only the justified exceptions are listed here (section 10).
 > **Day 2 delivery (2026-11-29):** section 5.1 (data model) and section 5.4 (UC-01 sequence). Exported diagrams: [`diagrams/`](diagrams/).
 
-**Version:** 1.19 · **Status:** approved
+**Version:** 1.20 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -32,6 +32,7 @@
 | 1.17 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-27: a title for each page, buttons that keep the focus, and more contrast for the placeholder of a field with an error |
 | 1.18 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-28: p95 measured on the deployment with a temporary seed. RNF-01, RNF-03 and RNF-04 are met; RNF-02 is not met for blurry photos (1,789 ms) |
 | 1.19 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-29: complete OpenAPI examples, checked by tests; the details of T-26 to T-28 move from the README to `measurements.md`; section 6 corrected: the model gets the top eight FAQ entries, not three; the version above was still 1.17 |
+| 1.20 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | UC-01 sequence (5.4) compared with the 1.0.0 code and exported again: face before sharpness (T-26), the 429 and the 500 when reading the emails, and the real names and error codes. The data model and the context diagram do not change |
 
 ---
 
@@ -296,53 +297,63 @@ sequenceDiagram
   W->>W: Client-side checks (email, JPG/PNG, ≤ 5 MB) + preview
   C->>W: Submit
   W->>R: POST /api/v1/verifications (multipart)
-  R->>R: Rate limit · read ≤ 5 MB · validate email
+  R->>R: Rate limit per IP (middleware, before reading the body)
+  alt too many requests
+    R-->>W: 429 rate_limited + Retry-After (nothing stored)
+  end
+  R->>R: Read ≤ 5 MB · validate email
   alt invalid email / too large
-    R-->>W: 422 / 413 Problem Details (nothing stored)
+    R-->>W: 422 validation_error / 413 file_too_large (nothing stored)
   end
-  R->>S: verify(email, bytes)
-  S->>I: inspect(bytes)
-  I->>I: Magic bytes → safe decode → face detection → Laplacian variance of its text
-  alt not JPG/PNG
-    I-->>S: UnsupportedFormat
+  R->>S: verify_identity(email, image)
+  S->>I: inspect(image)
+  I->>I: Signature → size limits → decode → face → sharpness of the text<br/>next to it, or of the image centre if they are not found
+  alt not a valid JPG/PNG
+    I-->>S: UnsupportedImageError
     S-->>R: error
-    R-->>W: 415 Problem Details (nothing stored)
+    R-->>W: 415 unsupported_format (nothing stored)
   else sharpness < minimum
-    I-->>S: BlurryImage
+    I-->>S: BlurryImageError
     S-->>R: error
-    R-->>W: 422 blurry-image (AI never called)
+    R-->>W: 422 blurry_image (AI never called, nothing stored)
   end
-  I-->>S: ImageReport(sharpness, face_detected)
-  S->>X: extract(bytes) [timeout 15 s]
+  I-->>S: ImageAnalysis(sharpness, face_detected)
+  S->>X: extract(image) [timeout 15 s]
   X->>X: Gemini Flash, structured output → schema validation
-  alt timeout / invalid response
-    X-->>S: ExtractionUnavailable
+  alt timeout / service error / invalid response
+    X-->>S: ExtractionUnavailableError
     S-->>R: error
-    R-->>W: 503 + Retry-After
+    R-->>W: 503 ai_unavailable + Retry-After (nothing stored)
   else not an ID / no 8-digit DNI
-    X-->>S: DocumentNotRecognized / UnreadableNumber
+    X-->>S: DocumentNotRecognizedError / UnreadableDocumentNumberError
     S-->>R: error
-    R-->>W: 422 Problem Details (nothing stored)
+    R-->>W: 422 document_not_recognized /<br/>unreadable_document_number (nothing stored)
   end
-  X-->>S: DocumentReading(name, dni, check digit, dates)
+  X-->>S: ExtractedDocument(name, dni, check digit, dates)
   S->>P: previous_emails(dni)
   P->>DB: CALL sp_get_customer_emails
-  DB-->>P: emails
-  S->>D: evaluate(reading, image report, previous emails, today)
-  D->>D: Checks → score · business rules · flags · status + reason
-  D-->>S: Evaluation
-  S->>P: register(attempt, evaluation)
-  P->>DB: CALL sp_register_attempt(..., checks JSON, flags JSON)
-  DB->>DB: BEGIN · upsert customer · insert attempt, checks, flags · COMMIT
-  alt SQL error
-    DB-->>P: ROLLBACK + RESIGNAL
+  alt database error
     P-->>S: PersistenceError
     S-->>R: error
-    R-->>W: 500 controlled Problem Details (no internals)
+    R-->>W: 500 internal_error (no internals, nothing stored)
+  end
+  DB-->>P: emails
+  P-->>S: previous emails
+  S->>D: evaluate(reading, context)<br/>reading: document + image analysis · context: email, previous emails, date in Lima
+  D->>D: Checks → score · business rules · flags · status + reason
+  D-->>S: Evaluation
+  S->>P: register(attempt)
+  P->>DB: CALL sp_register_attempt<br/>(..., checks JSON, flags JSON)
+  DB->>DB: BEGIN · upsert customer · insert attempt, checks, flags · COMMIT
+  alt database error
+    DB-->>P: ROLLBACK + error raised again
+    P-->>S: PersistenceError
+    S-->>R: error
+    R-->>W: 500 internal_error (no internals)
   end
   DB-->>P: public_id, created_at
-  P-->>S: saved
-  S-->>R: VerificationResult
+  P-->>S: RecordedAttempt
+  S-->>R: RecordedAttempt
   R-->>W: 201 Created + result
   W-->>C: Status, score, check breakdown, flags, extracted data
 ```
