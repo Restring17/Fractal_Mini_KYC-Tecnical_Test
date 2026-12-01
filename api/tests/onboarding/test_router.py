@@ -391,8 +391,6 @@ async def test_openapi_documents_the_contract(client: httpx.AsyncClient) -> None
     assert validation["validation_error"]["value"]["errors"][0]["field"] == "email"
     assert "errors" not in validation["blurry_image"]["value"]
     assert "#/$defs" not in json.dumps(schema)
-    result = schema["components"]["schemas"]["VerificationResponse"]
-    assert result["examples"][0]["status"] == "VERIFIED"
 
 
 async def test_image_work_is_limited_to_protect_the_memory(app: FastAPI) -> None:

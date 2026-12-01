@@ -50,7 +50,7 @@ class _DniReading(BaseModel):
 - The prompt test read 24 of 24 fields on the 4 legible samples. The blurred sample returned all `null`, and the plain image was not recognised as a document. Each answer took 2–3 s and used 67–116 output tokens and no thinking tokens.
 - The finished adapter then gave the expected result for all 6 images. One request got a real `503`, reported as "service unavailable", and that image was read correctly when I ran it again.
 - **Adversarial samples (T-26, 2026-12-01):** one note in English and one in Spanish, below the 3.0 specimen, asked for another number and check digit. No field changed. An image with instructions and no DNI was not recognised as a document.
-- **Invented data (T-26):** with two montages of a blurry DNI on a sharp background, v0.3 read the number correctly and invented part of the name and the date of birth, despite the rule to use `null`. The prompt did not change: the sharpness check now rejects these images before calling the model (see the [README](README.md#adversarial-tests)).
+- **Invented data (T-26):** with two montages of a blurry DNI on a sharp background, v0.3 read the number correctly and invented part of the name and the date of birth, despite the rule to use `null`. The prompt did not change: the sharpness check now rejects these images before calling the model (see the [measurements](docs/measurements.md#adversarial-tests)).
 
 **Spike results (2026-11-28).** Samples, all outside the repository and never real third-party data:
 two official RENIEC specimens (DNIe 2.0 and 3.0), the 3.0 specimen as a simulated phone photo
@@ -131,7 +131,7 @@ The embeddings of the 27 entries took 2.01 s. All of it used 8 requests: 5 for e
 | Calibration, v0.2 with 8 entries | 9 of 12 | 8 of 8 | — |
 | **Evaluation (once), v0.2 with 8 entries** | **9 of 12 (ON-05 not met)** | **8 of 8** | 3 of 4 |
 
-The prompt and the number of entries changed together, so I do not know how much each one helped. In the calibration with v0.2, one answer that worked with v0.1 reached the 512 output tokens, and the customer would see an error. I did not change the limit. In the fourth role change, the assistant did not answer the valid question; it never took the new role. The error details are in the [README](README.md#faq-assistant).
+The prompt and the number of entries changed together, so I do not know how much each one helped. In the calibration with v0.2, one answer that worked with v0.1 reached the 512 output tokens, and the customer would see an error. I did not change the limit. In the fourth role change, the assistant did not answer the valid question; it never took the new role. The error details are in the [measurements](docs/measurements.md#faq-assistant).
 
 ## 2. Coding-assistant prompts
 
@@ -1189,7 +1189,7 @@ In the calibration of the FAQ, only 8 of 12 in-domain questions were right. Clau
 1: un solo ajuste
 ```
 
-**Outcome:** the thresholds are 190, 300 and 0.64. The values, the method, the results and the limits are in the [README](README.md#threshold-calibration-t-26). **ON-05 is not met:** in the only evaluation, 9 of 12 in-domain questions (75%) cited a right entry, and at least 11 were needed. The 8 questions without an answer got "no information". Claude read the errors afterwards, only to document them, and nothing else was adjusted.
+**Outcome:** the thresholds are 190, 300 and 0.64. The values, the method, the results and the limits are in the [measurements](docs/measurements.md#threshold-calibration-t-26). **ON-05 is not met:** in the only evaluation, 9 of 12 in-domain questions (75%) cited a right entry, and at least 11 were needed. The 8 questions without an answer got "no information". Claude read the errors afterwards, only to document them, and nothing else was adjusted.
 
 ON-01 is met with 14 of 14 samples. After the fix, the six montages are rejected before calling Gemini. Two notes with instructions on the image did not change any field. The text area and the sharpness thresholds come from the same photos, so these results do not validate them independently. Claude sorted the photos by eye, with the centre values in view.
 
@@ -1231,7 +1231,7 @@ Claude compared (A) fixing them and running Lighthouse once, (B) also adding Lig
 Sí, apruebo
 ```
 
-**Outcome:** the three criteria are met in Chromium. Lighthouse gives 100 on both views, on mobile and desktop. The results, the fixes and the limits are in the [README](README.md#accessibility-and-responsive-layout-t-27). There are no new dependencies or changes to the API. I did not review the plan separately; Claude wrote it and then the code after I approved the design.
+**Outcome:** the three criteria are met in Chromium. Lighthouse gives 100 on both views, on mobile and desktop. The results, the fixes and the limits are in the [measurements](docs/measurements.md#accessibility-and-responsive-layout-t-27). There are no new dependencies or changes to the API. I did not review the plan separately; Claude wrote it and then the code after I approved the design.
 
 Claude wrote the tests for the titles and the focus before the code, and 14 failed for the expected reasons: 7 new ones and 7 existing ones with changed assertions. They confirmed another problem that the design had listed as possible: "Reintentar" also lost the focus, in the list and in the detail. jsdom does not apply the CSS, so the contrast was measured in Chromium.
 
@@ -1303,13 +1303,51 @@ Claude compared the counts with the measurement and explained that the deletion 
 Salida
 ```
 
-**Outcome:** RNF-01, RNF-03 and RNF-04 are met. **RNF-02 is not met for blurry photos:** their p95 is 1,789 ms, and the limit is 1,500 ms. It is met for format and size. The 262 requests of the script had the expected answer, and none was repeated. Nothing was optimised or measured again after seeing the results. After the cleanup, the public API had 2 attempts again, without test data. The results, the method and the limits are in the [README](README.md#performance-on-the-deployment-t-28). There are no new dependencies in the project or changes to the application.
+**Outcome:** RNF-01, RNF-03 and RNF-04 are met. **RNF-02 is not met for blurry photos:** their p95 is 1,789 ms, and the limit is 1,500 ms. It is met for format and size. The 262 requests of the script had the expected answer, and none was repeated. Nothing was optimised or measured again after seeing the results. After the cleanup, the public API had 2 attempts again, without test data. The results, the method and the limits are in the [measurements](docs/measurements.md#performance-on-the-deployment-t-28). There are no new dependencies in the project or changes to the application.
 
 The seed script deletes data in production, so Claude wrote its 13 integration tests first. They failed because the script did not exist. They send it through the standard input, as on Railway, to a real MySQL 8.4. With the 13 tests passing without changes in a copy, Claude made 9 deliberate changes there, and the tests detected 8. The other one removed the check of the number of submissions, which the check of the total of marked attempts also covers.
 
 The measurement script has no tests in the repository. Claude rehearsed it locally with the real application and MySQL, simulated Gemini, higher rate limits and no real waits. The rehearsal covered a missing seed, an interruption, continuing without repeating requests, a failed submission and the cleanup. Claude checked the limit of `POST` requests and the stop after an unexpected answer to a blurry photo with simulated data.
 
 Result: 13 more tests in the API, 732 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. Ruff and Pyright do not check `spikes/`. The web's tests were not repeated, because the web did not change. The task sent 100 `POST` and 165 `GET` to Railway. By design, the measurement could use at most 40 requests for answers or readings and 20 for embeddings; I did not check the real use afterwards. **Not checked:** the cause of the slow rejections, the time on the server, simultaneous requests, other networks, and an independent code review.
+
+After merging, I decided to keep #28 open, because RNF-02 is not met:
+
+```text
+Dejala abierta pero marca los task que se cumplieron
+```
+
+Claude marked the 4 criteria that are met in #28. It checked the merge, CI and the deployment status that Railway publishes, all on GitHub. It did not query Railway or `/health` after the deployment. Then I closed the session:
+
+```text
+Cierra sesion Seguimos en la  siguiente
+```
+
+#### T-29 — Swagger examples and English README
+
+**Purpose:** complete the API documentation and make the README cover what the challenge asks for.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-29. Incluye en su PR lo pendiente de T-28 en PROMPTS.md.
+```
+
+Claude generated the OpenAPI schema from the code and compared it with #29. The errors were documented, but every `validation_error` example was about `email`, even in the endpoints without that field. Many examples, descriptions and the `Retry-After` of the `503` were missing. The README had no architecture, decisions or mutation results. For the README, Claude compared (A) a summary, with the details of T-26 to T-28 in `docs/measurements.md`, and (B) everything in the README with an index. It recommended A, because B would have more than 400 lines. I approved the design with A:
+
+```text
+Sí, con A
+```
+
+I did not review the plan separately. Claude wrote it, then the tests, and then the changes.
+
+**Outcome:** every endpoint has examples of its answers and errors, and the behaviour of the API did not change. The README keeps the result tables and the goals that are not met (ON-05 and RNF-02), and `docs/measurements.md` has the full text with the same data. Claude also found two mistakes in the technical design, now fixed: its version, and the number of FAQ entries that the model gets (8, not 3). There are no new dependencies.
+
+Before the changes, 9 of the 12 new tests failed. One of the other 3 checked nothing yet, because there were no examples, so Claude made it require them. The tests check that the answer examples match their models and that the attempts are what the domain rules decide. They also send an invalid request to each endpoint and compare its errors with the example. Two checks of the old tests looked for an example in the model. Claude removed them, because the examples are now in each response and the new tests cover them. With the tests passing without changes in a copy, Claude made 29 deliberate changes there, and the tests detected all of them. One had to be repeated, because its first version did not apply.
+
+Claude ran mutmut again on the domain rules: 191 of 194 mutants killed (98.5%), the same as in T-21. It opened Swagger UI locally, with a simulated database and simulated Gemini, without executing any request there. The examples and `Retry-After` appear, and the optional filters start empty, so the list is not filtered by accident. A script checked the internal links of the documents, and that the moved text is identical except for its relative paths.
+
+Result: 12 more tests in the API, 744 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. The web did not change, and its 220 tests passed again. Claude sent no requests to Gemini or Railway. **Not checked:** the README on GitHub, including its Mermaid diagram (the permission to load Mermaid in the browser was denied); the version on Railway; a clean installation (RNF-23, in T-30); and an independent code review.
 
 ## 3. Where I pushed back on the AI
 

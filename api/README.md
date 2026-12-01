@@ -38,7 +38,7 @@ uv run mutmut run && uv run mutmut results
 ```
 
 mutmut mutates only `app/onboarding/domain/` (checks, rules and status) and runs the domain tests
-against each mutant. The target is a mutation score of at least 80%. Last run (T-21): 191 of 194
+against each mutant. The target is a mutation score of at least 80%. Last run (T-29): 191 of 194
 mutants killed (98.5%). The 3 survivors drop `strict=True` from the `zip` in the check digit; they
 are equivalent because the number is already validated to be exactly 8 digits. It runs locally,
 not in CI: the full suite already gates every PR, and the mutation score is a report.
@@ -60,7 +60,7 @@ The image tests use a public RENIEC specimen, not a real person's document.
 sharpness of the text to its right. With several, the lowest value counts. Without that text,
 it measures the centre and reports no face. `SHARPNESS_MIN` (190) and `SHARPNESS_OPTIMAL` (300)
 only make sense with this measure: if you change it, calibrate them again. The method and its
-limits are in the [main README](../README.md#threshold-calibration-t-26).
+limits are in the [measurements](../docs/measurements.md#threshold-calibration-t-26).
 
 ## Document extraction
 

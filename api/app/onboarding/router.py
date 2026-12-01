@@ -28,6 +28,9 @@ from app.onboarding.domain.errors import (
 )
 from app.onboarding.domain.evaluation import AttemptStatus
 from app.onboarding.schemas import (
+    DETAIL_EXAMPLES,
+    PAGE_EXAMPLES,
+    VERIFICATION_EXAMPLES,
     AttemptDetailResponse,
     AttemptPageResponse,
     Email,
@@ -41,6 +44,7 @@ from app.shared.problems import (
     NOT_FOUND,
     REQUEST_ERROR,
     VALIDATION_ERROR,
+    FieldError,
     Problem,
     ProblemResponse,
     problem_response,
@@ -57,7 +61,10 @@ _RETRY_AFTER_SECONDS = "30"
 _MAX_PAGE = 10_000
 
 AI_UNAVAILABLE = Problem(
-    503, "ai_unavailable", "The document reading service is not available. Try again later."
+    503,
+    "ai_unavailable",
+    "The document reading service is not available. Try again later.",
+    retry_after=True,
 )
 # `PersistenceError` is not here: like any unexpected error, it ends in `internal_error`.
 _SUBMISSION_PROBLEMS: dict[type[Exception], Problem] = {
@@ -106,13 +113,26 @@ def forbid_caching(response: Response) -> None:
     "/verifications",
     status_code=status.HTTP_201_CREATED,
     summary="Verify an identity document",
-    responses=problem_responses(
-        REQUEST_ERROR, VALIDATION_ERROR, *_SUBMISSION_PROBLEMS.values(), INTERNAL_ERROR
+    response_description="The attempt was recorded. Read `status` to know its result.",
+    responses={
+        status.HTTP_201_CREATED: {
+            "content": {"application/json": {"examples": VERIFICATION_EXAMPLES}}
+        }
+    }
+    | problem_responses(
+        REQUEST_ERROR,
+        VALIDATION_ERROR,
+        *_SUBMISSION_PROBLEMS.values(),
+        INTERNAL_ERROR,
+        invalid=FieldError(field="email", message="The email address is not valid"),
     )
     | RATE_LIMITED_RESPONSES,
 )
 async def create_verification(
-    email: Annotated[Email, Form(description="Contact email, trimmed and lower-cased.")],
+    email: Annotated[
+        Email,
+        Form(description="Contact email, trimmed and lower-cased.", examples=["ana@example.com"]),
+    ],
     document: Annotated[
         UploadFile, File(description="Front of the DNI: JPG or PNG, 5 MB at most.")
     ],
@@ -134,17 +154,34 @@ async def create_verification(
     "/verifications",
     summary="List the recorded attempts",
     dependencies=[Depends(forbid_caching)],
-    responses=problem_responses(VALIDATION_ERROR, INTERNAL_ERROR),
+    response_description="The attempts of the page and the total that match the filters.",
+    responses={status.HTTP_200_OK: {"content": {"application/json": {"examples": PAGE_EXAMPLES}}}}
+    | problem_responses(
+        VALIDATION_ERROR,
+        INTERNAL_ERROR,
+        invalid=FieldError(
+            field="q", message="The search must be an 8-digit DNI or an email address"
+        ),
+    ),
 )
 async def list_verifications(
     list_attempts: Annotated[ListAttempts, Depends(get_list_attempts)],
     attempt_status: Annotated[
-        AttemptStatus | None, Query(alias="status", description="Only attempts with this status.")
+        AttemptStatus | None,
+        Query(
+            alias="status", description="Only attempts with this status.", examples=["IN_REVIEW"]
+        ),
     ] = None,
     q: Annotated[
-        SearchTerm | None, Query(description="Exact search by DNI (8 digits) or email.")
+        SearchTerm | None,
+        Query(
+            description="Exact search by DNI (8 digits) or email.",
+            examples=["41326541", "ana@example.com"],
+        ),
     ] = None,
-    page: Annotated[int, Query(ge=1, le=_MAX_PAGE)] = 1,
+    page: Annotated[
+        int, Query(ge=1, le=_MAX_PAGE, description="Page number, from 1.", examples=[1])
+    ] = 1,
 ) -> AttemptPageResponse:
     """Return 20 attempts per page, newest first. An attempt must match all the filters.
 
@@ -158,10 +195,26 @@ async def list_verifications(
     "/verifications/{publicId}",
     summary="Get an attempt and the customer's other ones",
     dependencies=[Depends(forbid_caching)],
-    responses=problem_responses(VALIDATION_ERROR, NOT_FOUND, INTERNAL_ERROR),
+    response_description="The attempt and the customer's other ones, newest first.",
+    responses={status.HTTP_200_OK: {"content": {"application/json": {"examples": DETAIL_EXAMPLES}}}}
+    | problem_responses(
+        VALIDATION_ERROR,
+        NOT_FOUND,
+        INTERNAL_ERROR,
+        invalid=FieldError(
+            field="publicId", message="Input should be a valid UUID, invalid length: found 3"
+        ),
+    ),
 )
 async def get_verification(
-    public_id: Annotated[UUID, Path(alias="publicId", description="The `id` of the attempt.")],
+    public_id: Annotated[
+        UUID,
+        Path(
+            alias="publicId",
+            description="The `id` of the attempt.",
+            examples=["0f8fad5b-d9cb-469f-a165-70867728950e"],
+        ),
+    ],
     attempt_detail: Annotated[GetAttemptDetail, Depends(get_attempt_detail)],
 ) -> AttemptDetailResponse:
     """Return the checks, flags and reason of an attempt, with the data read in it."""

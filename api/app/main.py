@@ -44,6 +44,12 @@ _RATE_LIMITS = {
     ("POST", "/api/v1/faq/questions"): RateLimitItemPerMinute(20),
 }
 
+_TAGS = [
+    {"name": "health", "description": "State of the API and its database."},
+    {"name": "onboarding", "description": "Identity verification and the operator's history."},
+    {"name": "faq", "description": "Assistant that answers only with the FAQ, in Spanish."},
+]
+
 
 def create_app(
     settings: Settings | None = None,
@@ -77,7 +83,12 @@ def create_app(
     app = FastAPI(
         title="Mini KYC API",
         version="0.1.0",
-        description="Digital onboarding proof of concept: DNI extraction, verification and FAQ.",
+        description=(
+            "Digital onboarding proof of concept: DNI extraction, verification and FAQ.\n\n"
+            "Except in `/health`, every error is a Problem Details (RFC 9457) with a stable "
+            "`code`. Send only sample documents, never a real person's DNI."
+        ),
+        openapi_tags=_TAGS,
         lifespan=lifespan,
     )
     attempts = MySqlAttemptRepository(db)
