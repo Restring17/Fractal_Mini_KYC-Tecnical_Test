@@ -30,6 +30,7 @@
 | 1.15 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-25: assistant in a modal panel of the customer view; history in memory, limits and errors in the browser |
 | 1.16 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-26: face searched in four orientations and sharpness measured on the text next to it, after 2 of 3 blurry montages on a sharp background ended Verified; the claim that the impact was bounded is corrected; calibrated thresholds; FAQ with top-k = 8 and prompt v0.2; ON-05 not met (75% of the in-domain questions) |
 | 1.17 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-27: a title for each page, buttons that keep the focus, and more contrast for the placeholder of a field with an error |
+| 1.18 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-28: p95 measured on the deployment with a temporary seed. RNF-01, RNF-03 and RNF-04 are met; RNF-02 is not met for blurry photos (1,789 ms) |
 
 ---
 
@@ -391,10 +392,10 @@ A domain rejection (under age, low score) is **not** an HTTP error: it is a `201
 
 | RNF | Design tactic | How it is measured |
 | :--- | :--- | :--- |
-| RNF-01 (p95 ≤ 8 s) | Fail-fast; a single AI call; image resized to ≤ 1600 px before sending; DB pool | Script with 20 submissions against the deployment; p95 in the README |
-| RNF-02 (≤ 1.5 s) | Rejections happen before the AI | Timing tests + measurement on the deployment |
-| RNF-03 (≤ 500 ms) | Indexes from 5.2; `flag_count`; a single SP | Seed of 1,000 attempts and measurement |
-| RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 8; embeddings precomputed at startup (or by a later question, if that failed) | 20 questions against the deployment |
+| RNF-01 (p95 ≤ 8 s) | Fail-fast; a single AI call; image resized to ≤ 1600 px before sending; DB pool | Script with 20 submissions against the deployment: p95 of 4,309 ms, met ([README](../README.md#performance-on-the-deployment-t-28)) |
+| RNF-02 (≤ 1.5 s) | Rejections happen before the AI | Measurement on the deployment: p95 of 1,143 ms (format) and 1,229 ms (size), met; **1,789 ms (blurry photo), not met** ([README](../README.md#performance-on-the-deployment-t-28)) |
+| RNF-03 (≤ 500 ms) | Indexes from 5.2; `flag_count`; a single SP | Temporary seed of 1,000 attempts and measurement on the deployment: p95 from 190 to 215 ms, depending on the query, met ([README](../README.md#performance-on-the-deployment-t-28)) |
+| RNF-04 (≤ 6 s) | Threshold short-circuit; top-k = 8; embeddings precomputed at startup (or by a later question, if that failed) | 20 questions against the deployment: p95 of 1,583 ms, met ([README](../README.md#performance-on-the-deployment-t-28)) |
 | RNF-05 | Pydantic schemas with examples and per-endpoint error `responses` | Inspection of `/docs` |
 | RNF-06 | Mobile-first Tailwind; operator table as cards below 640 px, and with the email under the name below 1280 px | 360, 768 and 1440 px |
 | RNF-07 | Semantic HTML, `label` on every field, visible focus, `aria-live` for progress and result, keyboard-operable drop zone. A title for each page. A button that stays on screen uses `aria-disabled` instead of `disabled`, so it keeps the focus; if it disappears when pressed, the focus moves to a nearby element | Lighthouse ≥ 90 on both views + keyboard walkthrough (results in the [README](../README.md#accessibility-and-responsive-layout-t-27)) |

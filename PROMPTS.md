@@ -1241,6 +1241,76 @@ The first hover check was not valid either, because headless Chromium did not ma
 
 Result: 7 more tests in the web, 220 in total, 98.89% branch coverage, with lint, types and build clean. The build still warns that the JavaScript file is larger than 500 kB: it went from 528.80 to 529.30 kB (162.47 kB with gzip). The API's tests were not repeated, because the API did not change. This task made no requests to Gemini or Railway. **Not checked:** a screen reader (including whether it announces the loading messages), a real phone, other browsers, the real API, Docker, the new version on Railway, and an independent code review.
 
+After merging the PR, I closed the session and mentioned the permission for the next task (T-28):
+
+```text
+Ya fusione cierra sesion y continuamos en la siguiente, te doy permiso en T-28 cuando reanudemos
+```
+
+Claude checked the merge, CI and the deployment status that Railway publishes on GitHub. It did not open the deployed web or query Railway.
+
+#### T-28 — Performance measurements on the deployment
+
+**Purpose:** measure the p95 of RNF-01 to RNF-04 on Railway, with 1,000 recorded attempts, and publish the results.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-28. Incluye en su PR lo pendiente de T-27 en PROMPTS.md.
+```
+
+My permission did not say how many requests or what data it covered, so Claude put both in the design, with a maximum for each. It also found that the submissions could affect my demo: the specimen with another email raises `EMAIL_MISMATCH` and ends In review. It compared (A) a temporary seed in production and (B) another Railway environment, and recommended A. It discarded a permanent seed and making MySQL public. The rules for the p95, the samples and the failures were in the design, before measuring. I approved it with A, the maximum number of requests and the seed. The deletion needed a separate confirmation:
+
+```text
+Sí, apruebo
+```
+
+I did not review the plan separately. Claude wrote it and then the scripts. I ran every command that used SSH, and Claude ran the measurement.
+
+npm had blocked the install script of the Railway CLI, so `railway login` did not work. I pasted both outputs [terminal output, left out because it is long] with this text between them:
+
+```text
+Instalado pero
+```
+
+Claude read that script without running it. It downloads the program from Railway's releases on GitHub, without verifying a checksum. Claude suggested allowing it only for that installation. Then I pasted, without any text, an error because the terminal was not in the repository folder [terminal output]. From there, `check` worked, and I sent its output [2 attempts, 1 customer and no test data]:
+
+```text
+Salida
+```
+
+I accepted the key of Railway's SSH server without comparing its fingerprint with an official source. The public API had the same total as `check`, 2 attempts, but that does not verify the fingerprint. I loaded the seed and sent its output [1,002 attempts and 501 customers]:
+
+```text
+Ahi la salida
+```
+
+I had not confirmed the Gemini quota, so Claude asked me before measuring. I answered with a screenshot of AI Studio [71 of 500 requests used for Gemini 3.5 Flash Lite, and 158 of 1,000 for Gemini Embedding 1]:
+
+```text
+Hay cuota segun veo
+```
+
+After the measurement, I ran the dry run of the cleanup and sent its output [1,020 attempts and 500 customers would be deleted, and 2 attempts and 1 customer would stay]:
+
+```text
+Ahi la salida
+```
+
+Claude compared the counts with the measurement and explained that the deletion was permanent, that there was no backup and that running the command meant confirming it. I ran it, and then `check`. I sent both outputs [the same counts as the dry run, `Committed.`, and then 2 attempts, 1 customer and no test data]:
+
+```text
+Salida
+```
+
+**Outcome:** RNF-01, RNF-03 and RNF-04 are met. **RNF-02 is not met for blurry photos:** their p95 is 1,789 ms, and the limit is 1,500 ms. It is met for format and size. The 262 requests of the script had the expected answer, and none was repeated. Nothing was optimised or measured again after seeing the results. After the cleanup, the public API had 2 attempts again, without test data. The results, the method and the limits are in the [README](README.md#performance-on-the-deployment-t-28). There are no new dependencies in the project or changes to the application.
+
+The seed script deletes data in production, so Claude wrote its 13 integration tests first. They failed because the script did not exist. They send it through the standard input, as on Railway, to a real MySQL 8.4. With the 13 tests passing without changes in a copy, Claude made 9 deliberate changes there, and the tests detected 8. The other one removed the check of the number of submissions, which the check of the total of marked attempts also covers.
+
+The measurement script has no tests in the repository. Claude rehearsed it locally with the real application and MySQL, simulated Gemini, higher rate limits and no real waits. The rehearsal covered a missing seed, an interruption, continuing without repeating requests, a failed submission and the cleanup. Claude checked the limit of `POST` requests and the stop after an unexpected answer to a blurry photo with simulated data.
+
+Result: 13 more tests in the API, 732 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. Ruff and Pyright do not check `spikes/`. The web's tests were not repeated, because the web did not change. The task sent 100 `POST` and 165 `GET` to Railway. By design, the measurement could use at most 40 requests for answers or readings and 20 for embeddings; I did not check the real use afterwards. **Not checked:** the cause of the slow rejections, the time on the server, simultaneous requests, other networks, and an independent code review.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |

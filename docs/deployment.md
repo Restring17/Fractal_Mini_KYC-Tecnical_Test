@@ -95,6 +95,34 @@ curl -si -H "Origin: https://<web-domain>" https://<api-domain>/health | grep -i
 
 In the browser, the web shows "Servicio disponible" with no console errors.
 
+The response times on this deployment, with their method and limits, are in the
+[README](../README.md#performance-on-the-deployment-t-28) (T-28).
+
+### Temporary seed for the measurements
+
+[`performance_seed.py`](../api/spikes/performance_seed.py) runs in the `api` container, which
+reaches the private database, so MySQL does not need public access. It arrives through the
+standard input, because the image has no `spikes/` folder. It needs the Railway CLI linked to this
+project, and an SSH key registered in Railway. From the repository root:
+
+```bash
+railway ssh -s api -- /app/.venv/bin/python - check < api/spikes/performance_seed.py
+```
+
+If the key is not one of SSH's default ones, add `-i <private-key>` before `--`. Replace `check`,
+which only counts, with one of these:
+
+| Command | Effect |
+| :--- | :--- |
+| `seed` | Records 1,000 made-up attempts. It stops if there is any marked data |
+| `clean --load N` | Dry run: deletes in a transaction, shows the counts and undoes everything |
+| `clean --load N --confirm` | **Permanent.** Deletes the seed and the `N` submissions that the measurement recorded. It stops if any count is unexpected |
+
+Run `check` before and after, and review the dry run before adding `--confirm`. If a command is
+interrupted, run `check` before anything else. Until the cleanup, the operator view shows the
+made-up attempts, and the test email can raise `EMAIL_MISMATCH` in later submissions of the same
+DNI.
+
 ## 5. Known limits of this PoC deployment
 
 - **Database user:** the app connects with the template's user. In production I would split a

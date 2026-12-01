@@ -169,7 +169,7 @@ unseen, so a new adjustment would need new evaluation questions.
 - **Not measured on Railway:** the script runs the application's code locally, without the
   database or the HTTP endpoint. It sent 67 generation and 45 embedding requests. Two other
   questions were sent on Railway, with the previous version. The times on the deployment are
-  measured in T-28. On my PC, the median inspection time of an upright photo went from 69 to
+  in [T-28](#performance-on-the-deployment-t-28). On my PC, the median inspection time of an upright photo went from 69 to
   144 ms, and of a turned one, from 94 to 236 ms.
 
 The method is in [`api/spikes/threshold_calibration.py`](api/spikes/threshold_calibration.py). It
@@ -212,6 +212,79 @@ prove full WCAG 2.2 AA conformance. I have not tested it with a screen reader (i
 announces the loading messages), a real phone, other browsers or the version on Railway. The audits
 are not part of CI, so they do not detect later regressions. The tests cover the titles and the
 focus, but not the contrast or the layout.
+
+## Performance on the deployment (T-28)
+
+Measured on Railway on 2026-12-01, from 07:42 to 07:54 UTC (AI-assisted, see
+[`PROMPTS.md`](PROMPTS.md)), with 1,002 recorded attempts: 2 existing ones and a temporary seed
+of 1,000. Each row has 20 requests, sent one at a time from my PC.
+
+| Measurement | Median | p95 | Maximum | Goal (p95) | Result |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| Submission, with Gemini (RNF-01) | 3,600 ms | 4,309 ms | 4,535 ms | ≤ 8 s | **Met** |
+| Rejection: format (RNF-02) | 1,056 ms | 1,143 ms | 1,150 ms | ≤ 1.5 s | **Met** |
+| Rejection: size (RNF-02) | 1,151 ms | 1,229 ms | 1,256 ms | ≤ 1.5 s | **Met** |
+| Rejection: blurry photo (RNF-02) | 1,549 ms | **1,789 ms** | 1,923 ms | ≤ 1.5 s | **Not met** |
+| History: first page (RNF-03) | 179 ms | 215 ms | 390 ms | ≤ 500 ms | **Met** |
+| History: last page (RNF-03) | 181 ms | 207 ms | 217 ms | ≤ 500 ms | **Met** |
+| History: by status (RNF-03) | 179 ms | 191 ms | 191 ms | ≤ 500 ms | **Met** |
+| History: by DNI (RNF-03) | 179 ms | 190 ms | 192 ms | ≤ 500 ms | **Met** |
+| History: by email (RNF-03) | 179 ms | 194 ms | 1,060 ms | ≤ 500 ms | **Met** |
+| History: attempt detail (RNF-03) | 180 ms | 192 ms | 192 ms | ≤ 500 ms | **Met** |
+| FAQ question (RNF-04) | 1,356 ms | 1,583 ms | 1,583 ms | ≤ 6 s | **Met** |
+| Reference: first page, new connection | 366 ms | 385 ms | 446 ms | — | — |
+| Reference: `/health`, new connection | 375 ms | 391 ms | 519 ms | — | — |
+
+**RNF-02 is only partly met.** Even the median of the blurry photos is over the limit, so it is
+not a few slow requests. The file for the format test had a similar size (about 3 MB) and was
+about 500 ms faster. That points to the image analysis, which became slower in T-26 (measured on my PC), but it does not
+prove it: the files are not identical, and I did not measure the time on the server. I did not
+optimise it or repeat the measurement.
+
+### Method
+
+I approved these rules before measuring:
+
+- **p95:** the 19th of the 20 sorted times. An error or an unexpected answer counts as infinite
+  and is not repeated. There were none: the 20 submissions were recorded, and each rejection had
+  its expected code.
+- **Time:** from sending the request to reading the whole answer, so it includes the network and
+  the upload, but not showing the result in the browser. Each `POST` opens a new connection. The
+  history reuses one, as a browser usually does; the references show the time with a new one.
+- **Submissions:** 12 sharp photos of the printed RENIEC specimen (2.8 to 3.4 MB), and the first
+  8 again. They all ended In review, so these times say nothing about the accuracy.
+- **Rejections:** random data with a PDF signature (3 MB), a file of 5 MB + 1 byte with a JPEG
+  signature, and 9 blurry photos used in turns (2.5 to 3 MB). Before that, I checked locally that
+  the API's code rejected those photos, so they would not reach Gemini.
+- **FAQ:** the 20 calibration questions, once each, and none of the evaluation ones. I did not
+  score the answers. Questions that do not reach the generator are faster, so I also calculated
+  the 12 in-domain ones apart: their p95, which with 12 values is the maximum, is 1,583 ms too.
+- **Limits of the services:** at least 7 s between the start of two `POST` requests. The script
+  saves each request before sending it, so continuing after an interruption would not repeat
+  any. It sent 100 `POST` and 162 `GET`; there were 3 more `GET` to check the data by hand.
+
+**Seed and cleanup.** The seed has made-up data and was recorded with `sp_register_attempt`. I ran
+its script in the `api` container through SSH, so MySQL stayed private. After the measurement, I
+checked the counts in a dry run. Then I deleted the seed and the 20 submissions in one
+transaction, which stops if any count is unexpected. The database was back to 2 attempts and 1
+customer. Automatic IDs do not go back, and there was no backup.
+
+### Limits
+
+- **Few samples:** with 20, the p95 ignores the slowest request. One search by email took
+  1,060 ms, and I do not know why.
+- **One place and one moment:** one PC, one network and 12 minutes, without simultaneous requests.
+  The results also depend on Railway's and Gemini's load.
+- **Photos:** one specimen and one phone. None is close to 5 MB, and a larger one would take longer
+  to upload.
+- **Data:** the seed has 2 attempts per customer, all recorded within seconds. I did not measure a
+  customer with many attempts.
+- **Not measured:** the time on the server, the browser, a cold start or a real phone. The
+  measurement is not part of CI, so it does not detect later regressions.
+
+The scripts are [`performance_measurements.py`](api/spikes/performance_measurements.py) and
+[`performance_seed.py`](api/spikes/performance_seed.py). The photos and the raw results are not in
+the repository, so the photo measurements cannot be reproduced from it alone.
 
 ## Continuous integration
 
