@@ -1,0 +1,164 @@
+[
+  {
+    "id": "requirements-what-you-need",
+    "topic": "requirements",
+    "question": "¿Qué necesito para verificar mis datos?",
+    "answer": "Necesitas un correo electrónico y una foto de la parte frontal de un DNI peruano. Ingresa el correo, sube la foto y pulsa Procesar documento. Esta es una demostración: usa solo documentos de muestra o ficticios."
+  },
+  {
+    "id": "requirements-accepted-documents",
+    "topic": "requirements",
+    "question": "¿Qué documentos de identidad se aceptan?",
+    "answer": "Se acepta la parte frontal del DNI peruano, tanto el azul como el electrónico. No hace falta el reverso. No se aceptan pasaportes, carnés de extranjería ni otros documentos, y el chip del DNI electrónico no se lee."
+  },
+  {
+    "id": "requirements-minimum-age",
+    "topic": "requirements",
+    "question": "¿Cuál es la edad mínima del titular del DNI?",
+    "answer": "El titular debe tener al menos 18 años el día del intento. La edad se calcula con la fecha de nacimiento leída del DNI. Si es menor de edad, el resultado es Rechazado, aunque la foto se lea bien."
+  },
+  {
+    "id": "photo-format-and-size",
+    "topic": "photo",
+    "question": "¿Qué formato y tamaño debe tener el archivo?",
+    "answer": "El archivo debe ser una imagen JPG o PNG de 5 MB como máximo. También debe tener hasta 25 megapíxeles, no estar dañada y no tener un recorte muy alargado. No se aceptan archivos PDF. Se comprueba el contenido del archivo, así que no basta con cambiarle la extensión."
+  },
+  {
+    "id": "photo-tips",
+    "topic": "photo",
+    "question": "¿Cómo tomo una buena foto del DNI?",
+    "answer": "Coloca el DNI sobre un fondo liso y haz que ocupe la foto. Enfoca bien, evita los reflejos y comprueba que el texto se lea con claridad. Toma la parte frontal, donde están el número y el rostro."
+  },
+  {
+    "id": "photo-preview-and-change",
+    "topic": "photo",
+    "question": "¿Puedo ver y cambiar la foto antes de enviarla?",
+    "answer": "Sí. Al elegir una imagen válida verás una vista previa. Para cambiarla, selecciona otra imagen o arrástrala al mismo recuadro antes de pulsar Procesar documento. Mientras se procesa el envío no puedes cambiarla."
+  },
+  {
+    "id": "photo-upload-from-computer",
+    "topic": "photo",
+    "question": "¿Puedo subir la foto desde una computadora?",
+    "answer": "Sí. No necesitas un celular ni una cámara web si ya tienes la foto guardada: elige el archivo en tu computadora o arrástralo al recuadro del documento. Debe cumplir los mismos requisitos de formato y tamaño."
+  },
+  {
+    "id": "extracted-data-fields",
+    "topic": "extracted_data",
+    "question": "¿Qué datos se leen de mi DNI?",
+    "answer": "Se leen el nombre completo, el número de DNI, el dígito verificador, la fecha de nacimiento y la fecha de vencimiento. Al terminar, aparecen en Datos extraídos. Aparte, se comprueba si en la imagen hay un rostro, pero no se compara con el tuyo."
+  },
+  {
+    "id": "extracted-data-unreadable-field",
+    "topic": "extracted_data",
+    "question": "¿Qué significa «No se pudo leer» en un dato?",
+    "answer": "Significa que ese dato no se obtuvo de la foto. Puede pasar con el nombre, el dígito verificador o las fechas, y afectar al puntaje o añadir una marca. Si lo que no se puede leer es el número de DNI, no hay resultado: aparece un error y no se registra el intento."
+  },
+  {
+    "id": "extracted-data-wrong-value",
+    "topic": "extracted_data",
+    "question": "¿Qué hago si un dato leído no coincide con el de mi DNI?",
+    "answer": "Los datos leídos no se pueden editar en la página. Puedes enviar una foto más nítida para que se lean de nuevo, pero el intento anterior sigue registrado. Si el dato sigue mal, contacta con el banco."
+  },
+  {
+    "id": "submission-errors-blurry",
+    "topic": "submission_errors",
+    "question": "¿Por qué me dice que la imagen está borrosa?",
+    "answer": "La nitidez de la foto no llega al mínimo necesario. Toma otra con el DNI enfocado, sobre un fondo liso y ocupando la foto. Ese envío no se registra y la foto no se envía al servicio de lectura."
+  },
+  {
+    "id": "submission-errors-unrecognized-document",
+    "topic": "submission_errors",
+    "question": "¿Por qué no reconocen mi DNI o no pueden leer su número?",
+    "answer": "Si no se reconoce un DNI peruano, comprueba que la foto muestre su parte frontal. Si no se puede leer el número, toma otra foto sin reflejos en la que se vean los 8 dígitos. En ambos casos no se registra el intento y puedes elegir otra foto."
+  },
+  {
+    "id": "submission-errors-service-failure",
+    "topic": "submission_errors",
+    "question": "¿Qué hago si el servicio falla o no está disponible?",
+    "answer": "Si el servicio de lectura no está disponible, no se registra el intento: vuelve a intentarlo cuando lo indique el mensaje. Si ocurre un error inesperado o no se pudo confirmar el resultado, el intento podría haberse registrado. En ese caso, espera unos minutos antes de volver a enviarlo."
+  },
+  {
+    "id": "results-statuses",
+    "topic": "results",
+    "question": "¿Qué significan Verificado, En revisión y Rechazado?",
+    "answer": "Verificado: el puntaje es suficiente y no hay marcas. En revisión: hay alguna marca o el puntaje no alcanza para verificar el documento. Rechazado: el puntaje es menor que el mínimo o el titular es menor de edad. Verificado indica que se superaron estas comprobaciones de los datos; no confirma tu identidad ni abre una cuenta."
+  },
+  {
+    "id": "results-score",
+    "topic": "results",
+    "question": "¿Cómo se calcula el puntaje de lectura?",
+    "answer": "Suma hasta 100 puntos: 35 si el dígito verificador es consistente, 30 si el formato del nombre es válido, 20 si se detecta un rostro y 15 si la imagen tiene la nitidez óptima. Una comprobación que no se cumple suma 0. El puntaje mide la calidad de la lectura, no tu identidad ni tu historial de crédito, y no lo decide la inteligencia artificial."
+  },
+  {
+    "id": "results-in-review",
+    "topic": "results",
+    "question": "¿Qué pasa si mi resultado queda En revisión?",
+    "answer": "El intento queda registrado y un operador puede consultarlo. En esta versión, el operador no puede aprobarlo ni rechazarlo, así que el estado de ese intento no cambia. No hay un plazo de respuesta ni se envían avisos. Si tienes dudas, contacta con el banco."
+  },
+  {
+    "id": "flags-meaning",
+    "topic": "flags",
+    "question": "¿Qué son las marcas y cómo afectan al resultado?",
+    "answer": "Son señales que conviene revisar: correo distinto, dígito verificador inconsistente, documento vencido, edad no verificable o vigencia no verificable. Con al menos una marca, el resultado no puede ser Verificado: queda En revisión, salvo que sea Rechazado por el puntaje o por la edad. Una marca no resta puntos por sí sola."
+  },
+  {
+    "id": "flags-check-digit",
+    "topic": "flags",
+    "question": "¿Qué es el dígito verificador y por qué sale inconsistente?",
+    "answer": "Es el dígito que aparece tras el guion, junto al número de DNI. La marca sale cuando el dígito leído no coincide con el que se calcula a partir del número. Puede deberse a un error de lectura y no demuestra que el DNI sea falso: el cálculo no es oficial y no se consulta a RENIEC. Prueba con una foto más nítida."
+  },
+  {
+    "id": "flags-document-dates",
+    "topic": "flags",
+    "question": "¿Qué pasa si mi DNI está vencido o no se leen sus fechas?",
+    "answer": "Si la fecha de vencimiento ya pasó, se añade la marca Documento vencido. Si no se lee esa fecha, se añade Vigencia no verificable; si no se lee la de nacimiento, Edad no verificable. Con estas marcas, el intento queda En revisión, salvo que sea Rechazado por otro motivo. Si una fecha no se leyó, prueba con una foto más nítida."
+  },
+  {
+    "id": "flags-shown-in-result",
+    "topic": "flags",
+    "question": "¿El resultado me dice qué marcas tiene mi intento?",
+    "answer": "Sí. El resultado muestra el nombre de cada marca, el motivo del estado y qué comprobaciones se cumplen y cuáles no. No señala en qué parte de la imagen está el problema."
+  },
+  {
+    "id": "retries-new-attempt",
+    "topic": "retries_email",
+    "question": "¿Puedo volver a intentarlo después de un resultado?",
+    "answer": "Sí, puedes enviar otra foto, también después de un resultado En revisión o Rechazado. Cada envío con resultado se registra como un intento nuevo y no cambia los anteriores. Los intentos con el mismo número de DNI se asocian al mismo cliente."
+  },
+  {
+    "id": "retries-rate-limit",
+    "topic": "retries_email",
+    "question": "¿Cuántos envíos seguidos puedo hacer?",
+    "answer": "Se permiten hasta 10 envíos por minuto desde la misma conexión a internet, aunque algunos den error. Si otras personas usan esa conexión, sus envíos también cuentan. Al superar el límite, el mensaje indica cuándo puedes volver a intentarlo y ese envío no se registra."
+  },
+  {
+    "id": "retries-email-use",
+    "topic": "retries_email",
+    "question": "¿Para qué se usa mi correo y qué pasa si uso otro?",
+    "answer": "El correo se guarda con tu intento y se compara con los usados antes con el mismo DNI. Si alguno es distinto, se añade la marca Correo distinto y el intento queda En revisión, salvo que sea Rechazado. No se envían códigos, enlaces ni avisos al correo, y no se comprueba que sea tuyo."
+  },
+  {
+    "id": "privacy-photo-storage",
+    "topic": "privacy",
+    "question": "¿Guardan la foto de mi DNI?",
+    "answer": "No, la aplicación no guarda la foto. Si supera las comprobaciones previas, se envía a Gemini, un servicio externo de inteligencia artificial de Google, para leer los datos. Esta es una demostración: usa solo documentos de muestra o ficticios."
+  },
+  {
+    "id": "privacy-ai-processing",
+    "topic": "privacy",
+    "question": "¿Qué información recibe la inteligencia artificial?",
+    "answer": "Para leer el DNI, Gemini recibe la imagen sin sus metadatos, como la ubicación. No recibe tu correo. Gemini lee los datos, pero el puntaje y el estado se calculan con reglas fijas de la aplicación. No subas documentos reales: esta demostración es solo para documentos de muestra o ficticios."
+  },
+  {
+    "id": "privacy-stored-data",
+    "topic": "privacy",
+    "question": "¿Qué datos se guardan y quién puede verlos?",
+    "answer": "Si hay un resultado, se guardan el correo, los datos leídos del DNI, el puntaje, las comprobaciones, las marcas, el estado, su motivo, la fecha y la hora. Se pueden consultar en la vista del operador, que en esta demostración no pide iniciar sesión. Por eso debes usar solo documentos de muestra o ficticios, nunca datos reales."
+  },
+  {
+    "id": "privacy-chat-documents",
+    "topic": "privacy",
+    "question": "¿Puedo enviar mi DNI o mis datos personales por el chat?",
+    "answer": "No. El chat solo admite preguntas de texto y no sirve para enviar documentos. Tampoco escribas en él datos personales, como tu número de DNI, porque tus preguntas se procesan con Gemini, un servicio externo de Google. La imagen se sube en el formulario y debe ser de un documento de muestra o ficticio, nunca de uno real."
+  }
+]

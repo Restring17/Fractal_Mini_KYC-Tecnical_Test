@@ -1,0 +1,88 @@
+[project]
+name = "mini-kyc-api"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "aiomysql>=0.3.2",
+    "alembic>=1.20.1",
+    "cryptography>=50.0.2",
+    "email-validator>=2.4.0",
+    "fastapi>=0.165.0",
+    "google-genai>=3.6.1",
+    "httpx2>=2.16.2",
+    "limits>=5.8.0",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.34",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "mutmut>=3.9.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "testcontainers[mysql]>=4.15.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["."]
+extend-exclude = ["spikes"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "S", "SIM", "RUF", "ASYNC", "PT", "C4", "PL"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pyright]
+include = ["app", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["integration: needs Docker (Testcontainers MySQL 8.4)"]
+addopts = "--strict-markers --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.mutmut]
+# RNF-20: mutation score >= 80% on the evaluation rules (pure domain only).
+source_paths = ["app/onboarding/domain/"]
+also_copy = ["app/"]
+pytest_add_cli_args_test_selection = ["tests/onboarding/domain/"]
+pytest_add_cli_args = ["--no-cov", "-p", "no:warnings"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The onboarding domain is pure: no web framework, database driver, AI SDK or image library"
+type = "forbidden"
+source_modules = ["app.onboarding.domain"]
+forbidden_modules = ["fastapi", "starlette", "aiomysql", "pymysql", "google", "httpx2", "cv2", "PIL"]
+
+[[tool.importlinter.contracts]]
+name = "Features do not import each other"
+type = "independence"
+modules = ["app.onboarding", "app.faq_chat"]

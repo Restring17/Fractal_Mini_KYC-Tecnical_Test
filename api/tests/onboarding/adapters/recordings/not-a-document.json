@@ -1,0 +1,33 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"is_identity_document\": false,\n  \"surnames\": null,\n  \"given_names\": null,\n  \"dni_number\": null,\n  \"check_digit\": null,\n  \"birth_date\": null,\n  \"expiry_date\": null\n}"
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1336,
+    "candidatesTokenCount": 67,
+    "totalTokenCount": 1403,
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1092
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 244
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}

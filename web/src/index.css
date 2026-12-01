@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/montserrat';
+
+/* Figma tokens that are not in the Tailwind palette. Contrast with white: 5.47:1. */
+@theme {
+  --font-sans: 'Montserrat Variable', sans-serif;
+  --color-brand: #0a6fa6;
+  --color-brand-soft: #eaf4fa;
+}
