@@ -82,7 +82,7 @@ def create_app(
 
     app = FastAPI(
         title="Mini KYC API",
-        version="0.1.0",
+        version="1.0.0",
         description=(
             "Digital onboarding proof of concept: DNI extraction, verification and FAQ.\n\n"
             "Except in `/health`, every error is a Problem Details (RFC 9457) with a stable "

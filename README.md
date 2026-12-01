@@ -1,6 +1,6 @@
 # Fractal_Mini_KYC-Technical_Test
 
-[![CI](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml)
+[![CI](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml)
 
 Mini KYC digital onboarding PoC: Peruvian DNI extraction (Gemini Flash), deterministic scoring, operator dashboard &amp; RAG FAQ assistant.
 
@@ -25,8 +25,10 @@ Peruvian customers; the code, the API and the documents are in English.
 | :--- | :--- |
 | Web | https://web-production-ce620979.up.railway.app |
 | API (Swagger UI) | https://api-production-0be55160.up.railway.app/docs |
+| Mockup (Figma) | https://www.figma.com/proto/L5Pxi107pkZoF3aSWP9zKH/Fractal-Mini-KYC---Mockup?node-id=0-1 (10 screens: use the arrow keys) |
 
-Deployed on Railway from `develop`, only after CI passes. Setup and settings: [`docs/deployment.md`](docs/deployment.md).
+Version 1.0.0, deployed on Railway from `main` (the release branch) only after CI passes. `develop` is
+the integration branch. Setup and settings: [`docs/deployment.md`](docs/deployment.md).
 
 ## Run locally with Docker
 
@@ -144,15 +146,23 @@ The technical design compares each option with its alternatives, including what 
 
 | Check | Result |
 | :--- | :--- |
-| API tests | 744, with 100% branch coverage (CI requires 90%). They include integration tests with MySQL 8.4 |
+| API tests | 745, with 100% branch coverage (CI requires 90%). They include integration tests with MySQL 8.4 |
 | Web tests | 220, with 98.89% branch coverage |
 | Mutation testing of the rules (RNF-20: ≥ 80%) | **98.5%: met** (191 of 194 mutants killed) |
+| Installation from scratch (RNF-23: ≤ 10 min) | **65 s: met** (one run, from `git clone` until the API and the web answered) |
 
 mutmut changes the code in `api/app/onboarding/domain/` and checks that the domain tests fail. I ran
 it again in T-29 (2026-12-01), with the same result as in T-21. The 3 mutants that survive only
 remove `strict=True` from a `zip`. They are equivalent, because the number always has 8 digits by
 then. mutmut does not cover the rest of the code and is not part of CI. The commands are in
 [`api/README.md`](api/README.md#quality-checks) and [`web/README.md`](web/README.md#quality-checks).
+
+I ran the installation test on 2026-12-01 (T-30), with the steps above, in an isolated Docker engine
+(`docker:dind`) with no images, volumes or build cache. The time includes downloading the images and
+building the app, but not installing Docker or Git, or getting the API key. The API was healthy
+with the migrations applied, the web answered, and a blurry photo was rejected with a 422. It used my
+PC and its network, so another computer can take longer. The Gemini key was fake, so this test does
+not cover reading a DNI or the assistant's answers.
 
 ## Results
 

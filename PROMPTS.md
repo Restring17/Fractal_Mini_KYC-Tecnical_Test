@@ -1347,7 +1347,59 @@ Before the changes, 9 of the 12 new tests failed. One of the other 3 checked not
 
 Claude ran mutmut again on the domain rules: 191 of 194 mutants killed (98.5%), the same as in T-21. It opened Swagger UI locally, with a simulated database and simulated Gemini, without executing any request there. The examples and `Retry-After` appear, and the optional filters start empty, so the list is not filtered by accident. A script checked the internal links of the documents, and that the moved text is identical except for its relative paths.
 
-Result: 12 more tests in the API, 744 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. The web did not change, and its 220 tests passed again. Claude sent no requests to Gemini or Railway. **Not checked:** the README on GitHub, including its Mermaid diagram (the permission to load Mermaid in the browser was denied); the version on Railway; a clean installation (RNF-23, in T-30); and an independent code review.
+Result: 12 more tests in the API, 744 in total, 100% branch coverage, with ruff, Pyright and import-linter clean. The web did not change, and its 220 tests passed again. Claude sent no requests to Gemini or Railway. **Not checked before merging:** the README on GitHub, including its Mermaid diagram (the permission to load Mermaid in the browser was denied); the version on Railway; a clean installation (RNF-23, in T-30); and an independent code review.
+
+After merging the PR, I told Claude:
+
+```text
+Sí, ya fusioné
+```
+
+Claude checked the merge, the CI and the deployment only on GitHub, without opening Railway, and marked the 2 criteria of #29. It also looked at the diagram of the README on the GitHub website, so the diagram, which was not checked before merging, was seen after it. Claude only looked at the architecture section. At 800 px wide, GitHub's zoom buttons cover the MySQL and Gemini nodes.
+
+I closed the session with:
+
+```text
+Cierra sesion y continuamos en la siguiente con T-30
+```
+
+#### T-30 — Final delivery and release 1.0.0
+
+**Purpose:** update the mockup and prepare the 1.0.0 release.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-30. Incluye en su PR lo pendiente de T-29 en PROMPTS.md
+```
+
+Claude read #30, the repository, its branch rules and `docs/deployment.md`, without changing anything. It also ran gitleaks over the history of all the branches, with no findings. For the release, Claude compared (A) moving Railway to `main` after the release, as `docs/deployment.md` already planned, and (B) leaving it on `develop`. Both have a PR from `develop` to `main` and the `v1.0.0` tag on `main`. Claude ruled out a tag on `develop`, because `main` would stay almost empty. It recommended A, because with B, later changes in `develop` could reach the demo without going through `main`. The design also included editing the mockup in Figma, and testing the installation in an isolated, privileged Docker container with a fake Gemini key. I approved it:
+
+```text
+Sí, con A
+```
+
+I did not review the plan separately. Claude wrote it and then edited the mockup through the Figma connector.
+
+**Outcome:** the mockup now has 10 screens. The new ones show the FAQ assistant with an answer and its source, on desktop and at 360 px. Claude also added the assistant button to the 6 existing customer screens, the API status to those screens and to the operator table, and the search button and the new placeholder text to the operator view. The check and flag icons now use the paths of the installed Lucide package. A script checked that the 589 texts of the screens use Montserrat and do not overflow their containers, and Claude reviewed screenshots. The answer in the mockup is an example, not a real answer from the assistant. The colour of the API status dot and the weight of the privacy note use the existing styles of the mockup, so they are slightly different from the web. Some states of the web, such as loading, the empty list and the cards on a phone, are still not drawn.
+
+The version is now 1.0.0 in the API, in the web and in their lock files, with no dependency changes. Claude first wrote a test that compares the OpenAPI version with `pyproject.toml`, and it failed with 0.1.0. The README links to the mockup and, like `docs/deployment.md`, now describes the deployment from `main`, which happens after the release. Almost all the tasks in the task plan were still pending or in progress, so Claude copied their status from GitHub. T-26 and T-28 stay open, because ON-05 and RNF-02 are not fully met.
+
+Result: 1 more test in the API, 745 in total, 100% branch coverage, with ruff, Pyright, import-linter and pip-audit clean. The 220 web tests passed, with 98.89% branch coverage, and lint, types, build and npm audit are clean.
+
+I pushed the branch without opening the PR and sent Claude the read-only link of the mockup:
+
+```text
+https://www.figma.com/proto/L5Pxi107pkZoF3aSWP9zKH/Fractal-Mini-KYC---Mockup?node-id=0-1&t=Uvl0G14UvaljkeMt-1
+
+Link en modo lectura completo
+```
+
+Claude opened it in its browser, where Figma showed the sign-in option, so no account was needed. It removed the `t` parameter from the link in the README, because the link also works without it. Going through the screens, it found a mistake of its own: screen 10 was missing, because it was a loose component instance and this view only shows frames. It put it inside a frame and checked again that the 10 screens appear.
+
+Then Claude cloned the pushed branch (`16c8e2e`) inside an isolated Docker engine (`docker:dind`, in a temporary privileged container) with no images or volumes, and followed the README with random passwords and a fake Gemini key. From `git clone` until the API and the web answered, it took 65 s (RNF-23: ≤ 10 min). `/health` returned 200 with the database `up`, the migrations finished without errors, OpenAPI showed 1.0.0, both web views returned 200, the list of attempts was empty, and a blurred copy of the RENIEC specimen got a 422 `blurry_image`. As expected with a fake key, Gemini rejected the embeddings request (400), and the API started with the `FAQ assistant not ready` warning. At that moment, Docker had not finished the first health check of the web. Claude deleted the container and its volume afterwards. The README changes after `16c8e2e` only add the mockup link and this result; the installation steps are the same.
+
+Claude sent no photos or questions to Gemini, and nothing to Railway. **Not checked:** the installation on another computer, the DNI reading and the assistant with the real Gemini in version 1.0.0, the release on Railway, and an independent code review. This entry ends before the release: its prompts, and those of T-31, go in the T-31 PR.
 
 ## 3. Where I pushed back on the AI
 

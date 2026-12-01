@@ -1,7 +1,9 @@
 """T-29: every endpoint is documented with true examples and its error responses (RNF-05)."""
 
+import tomllib
 from collections.abc import AsyncGenerator, Iterator
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -56,6 +58,13 @@ def app() -> FastAPI:
         FakeExtractor(),
         FakeAssistant().adapters(),
     )
+
+
+def test_the_version_is_the_one_of_the_package(app: FastAPI) -> None:
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    package = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]
+
+    assert app.openapi()["info"]["version"] == package["version"] == "1.0.0"
 
 
 @pytest.fixture
