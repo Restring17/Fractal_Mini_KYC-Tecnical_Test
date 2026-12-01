@@ -5,7 +5,7 @@ Every prompt I used to build this project, as the challenge requires (RES-12).
 ## Inclusion criteria
 
 - **In:** every prompt used to build the deliverables (code, stored procedures, tests, diagrams and repository documents) and the prompts the product sends to the AI at runtime.
-- **Out:** anything unrelated to the project, including my personal assistant configuration (such as installed skills). If a prompt mixes both, the part left out is marked in square brackets.
+- **Out:** anything unrelated to the project, including my personal assistant configuration (such as installed skills), and the preparation of my presentation, which is not a deliverable. If a prompt mixes both, the part left out is marked in square brackets.
 - Prompts are copied **verbatim and in their original language** (most are in Spanish), typos included. Pasted material is summarised in square brackets when it contains personal data of real people or is too long to be useful; the reason is stated each time.
 - Each block has a **Purpose** (one line), the prompts and an **Outcome** (what I accepted, what I corrected and why).
 
@@ -1399,7 +1399,37 @@ Claude opened it in its browser, where Figma showed the sign-in option, so no ac
 
 Then Claude cloned the pushed branch (`16c8e2e`) inside an isolated Docker engine (`docker:dind`, in a temporary privileged container) with no images or volumes, and followed the README with random passwords and a fake Gemini key. From `git clone` until the API and the web answered, it took 65 s (RNF-23: ≤ 10 min). `/health` returned 200 with the database `up`, the migrations finished without errors, OpenAPI showed 1.0.0, both web views returned 200, the list of attempts was empty, and a blurred copy of the RENIEC specimen got a 422 `blurry_image`. As expected with a fake key, Gemini rejected the embeddings request (400), and the API started with the `FAQ assistant not ready` warning. At that moment, Docker had not finished the first health check of the web. Claude deleted the container and its volume afterwards. The README changes after `16c8e2e` only add the mockup link and this result; the installation steps are the same.
 
-Claude sent no photos or questions to Gemini, and nothing to Railway. **Not checked:** the installation on another computer, the DNI reading and the assistant with the real Gemini in version 1.0.0, the release on Railway, and an independent code review. This entry ends before the release: its prompts, and those of T-31, go in the T-31 PR.
+Claude sent no photos or questions to Gemini, and nothing to Railway. **Not checked:** the installation on another computer, the DNI reading and the assistant with the real Gemini in version 1.0.0, the release on Railway, and an independent code review. This was the state before the release.
+
+Claude gave me the steps and I merged the two PRs, published the release and changed the branch on Railway. Then I told Claude:
+
+```text
+Si ya fusione, compruebalo. Te iba a decir algo, el T-31 no va a ir en el repositorio, es preparacion mia y no tiene que ver nada con lo solicitado. Asi que todo documento, plan, guion, ayuda para la presentacion la hacemos local y guardamos local. Preferiblemente visible en el vault mas que en el repositorio del proyecto. Por lo demas, seria la 1.0 completa
+```
+
+The "vault" is my personal notes. Claude checked the two merges, the CI of `main`, the release and its tag on GitHub, where Railway reports both services as deployed from the release commit (`0b800bd`). With GET requests only, `/health` returned 200 with the database `up`, OpenAPI showed 1.0.0, and `/docs` and both web views returned 200. The CSP and CORS headers were correct. It did not check the Railway dashboard or logs, or use the real Gemini in this version.
+
+Claude also told me that this file said that the last prompts would go in the T-31 PR, which will not exist. It proposed this correction, without moving the `v1.0.0` tag, because only documents change. I approved it and asked about the Railway URLs:
+
+```text
+Si preparala, mas bien, los links del backend  y frontend tienen nombres genericos. No  hay problema?
+```
+
+**Outcome:** this file now has the prompts of the release, and the task plan no longer includes T-31, because the preparation of the presentation is personal. The `v1.0.0` tag keeps the previous text of both documents. Claude recommended keeping the URLs: the challenge asks for a public URL, not a specific name, and changing them just before the delivery adds risk.
+
+Before sending the delivery, I asked about the diagrams:
+
+```text
+Ya antes de enviarle, los diagramas les hacemos cambios? eso tambien tengo que volver a enviar en el forms
+```
+
+Claude compared the three diagrams with the 1.0.0 code and migrations. The data model and the context diagram were right. The exported sequence still measured the sharpness before looking for the face, because only its source was updated in T-26. It also missed the 429 and the 500 when reading the previous emails, and some names and error codes were not the ones in the code. Claude recommended changing only the sequence and sending both required diagrams again. I approved it:
+
+```text
+Sí, actualízalo
+```
+
+**Outcome:** Claude corrected the sequence in the technical design (1.20) and exported it again with `mmdc`, with the same file names, so the links of the Day 2 delivery still work. The PNG has twice the width, and Claude reviewed the image. The application does not change.
 
 ## 3. Where I pushed back on the AI
 

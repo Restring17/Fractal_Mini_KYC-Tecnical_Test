@@ -4,7 +4,7 @@
 > **When** and **in what order**, derived from [SRS.md](SRS.md) (1.0) and [technical-design.md](technical-design.md) (1.0).
 > Each task is a GitHub issue with the same number (`T-04` = #4), labelled with its user story and assigned to its milestone (exception: T-32 = #37, added after the initial issues). Live status is on the [project board](https://github.com/users/Restring17/projects/3); this document is the map.
 
-**Version:** 1.6 · **Status:** approved
+**Version:** 1.7 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -18,6 +18,7 @@
 | 1.4 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-23: who writes what, and separate calibration and evaluation questions (technical design 1.13) |
 | 1.5 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-26: sharpness of the text next to the face (T-16) and top-8 (T-24), see technical design 1.16 |
 | 1.6 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-30: task status taken from GitHub. T-26 and T-28 stay open, because ON-05 and RNF-02 are not fully met |
+| 1.7 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-31 removed: the preparation of the presentation is personal and not a deliverable |
 
 ---
 
@@ -118,7 +119,6 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 | [T-28](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/28) | Measurements on the deployment: 20 submissions (p95), seed of 1,000 attempts, 20 questions; results in the README | — | RNF-01–04 | T-09, T-26 | 5 | in progress |
 | [T-29](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/29) | Complete Swagger (examples and error responses per endpoint) and English README: local run, architecture, decisions, calibration, mutation and p95 | — | RES-08, RES-09, RNF-05, RNF-23 | T-28 | 5 | done |
 | [T-30](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/30) | Delivery wrap-up: final mockup adjustments (T-32: FAQ widget and changes) and its link, complete `PROMPTS.md`, secret scan of the history, clean `docker compose up`, release `v1.0.0` and reply to Fractal with the URLs | — | RES-10–12, RNF-11, RNF-23 | T-27, T-29 | 5 | in progress |
-| [T-31](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/31) | Defense in English: architecture diagram, slide-by-slide script, "hardest challenge", prepared answers (ADR-01/02, privacy, RAG) and rehearsal | — | SRS 1.4 | T-29 | 5 | pending |
 
 ## 4 RISKS
 
@@ -132,7 +132,7 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 | R-06 | The `JSON_TABLE` SP behaves differently locally and on managed MySQL | Low | Medium | Testcontainers with the same version (8.4); try the SP on Railway in T-12 | Integration test green but failing on the deployment |
 | R-07 | Badly calibrated thresholds: valid images end In review (ON-01) | Medium | Medium | Calibration with a test set (T-26); configurable thresholds (RF-VER-18) | < 100% of valid sharp samples Verified |
 | R-08 | Not reaching 90% branch coverage in time | Medium | Medium | TDD on the domain from T-14; adapters tested with fakes and SDK doubles | CI below the threshold at H2 |
-| R-09 | Defense in English with little room to improvise | Medium | High | Script and prepared answers (T-31), timed rehearsal; expected questions already in the design (ADR-01/02) | — |
+| R-09 | Defense in English with little room to improvise | Medium | High | Script and prepared answers, timed rehearsal; expected questions already in the design (ADR-01/02) | — |
 
 ## 5 TRACEABILITY MATRIX
 
