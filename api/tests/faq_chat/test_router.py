@@ -241,4 +241,3 @@ def test_openapi_documents_the_question_and_every_error(app: FastAPI) -> None:
     assert question["examples"]
     limits = question["properties"]["question"]
     assert (limits["minLength"], limits["maxLength"]) == (1, 500)
-    assert schema["components"]["schemas"]["AnswerResponse"]["examples"]

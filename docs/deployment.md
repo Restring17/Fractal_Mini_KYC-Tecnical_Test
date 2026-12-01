@@ -96,7 +96,7 @@ curl -si -H "Origin: https://<web-domain>" https://<api-domain>/health | grep -i
 In the browser, the web shows "Servicio disponible" with no console errors.
 
 The response times on this deployment, with their method and limits, are in the
-[README](../README.md#performance-on-the-deployment-t-28) (T-28).
+[measurements](measurements.md#performance-on-the-deployment-t-28) (T-28).
 
 ### Temporary seed for the measurements
 

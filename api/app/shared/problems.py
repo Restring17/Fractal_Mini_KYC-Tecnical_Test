@@ -47,6 +47,8 @@ class Problem:
     status: int
     code: str
     detail: str
+    # Only documents the `Retry-After` header: whoever answers must also send it.
+    retry_after: bool = False
 
 
 VALIDATION_ERROR = Problem(422, "validation_error", "One or more fields are missing or invalid.")
@@ -62,7 +64,12 @@ _HTTP_PROBLEMS = {
 }
 
 _EXAMPLE_REQUEST_ID = "8b418a37dd624a9098866a98b837c230"
-_EXAMPLE_FIELD_ERROR = FieldError(field="email", message="The email address is not valid")
+_RETRY_AFTER_HEADER = {
+    "Retry-After": {
+        "description": "Seconds to wait before trying again.",
+        "schema": {"type": "integer", "minimum": 1},
+    }
+}
 
 
 class ProblemResponse(JSONResponse):
@@ -94,9 +101,12 @@ def problem_response(
     return ProblemResponse(body, status_code=problem.status, headers=headers)
 
 
-def problem_responses(*problems: Problem) -> dict[int | str, dict[str, Any]]:
+def problem_responses(
+    *problems: Problem, invalid: FieldError | None = None
+) -> dict[int | str, dict[str, Any]]:
     """Document problems in OpenAPI: one entry per status, with one example per code.
 
+    `invalid` is the field error in the `validation_error` example: use a real one of the endpoint.
     The schema is inline because FastAPI's `model` would document `application/json`.
     """
     schema = ProblemDetails.model_json_schema(mode="serialization")
@@ -104,7 +114,7 @@ def problem_responses(*problems: Problem) -> dict[int | str, dict[str, Any]]:
     schema["properties"]["errors"]["anyOf"][0]["items"] = field_error
     responses: dict[int | str, dict[str, Any]] = {}
     for problem in problems:
-        errors = [_EXAMPLE_FIELD_ERROR] if problem is VALIDATION_ERROR else None
+        errors = [invalid] if invalid and problem is VALIDATION_ERROR else None
         response = responses.setdefault(
             problem.status,
             {
@@ -116,6 +126,8 @@ def problem_responses(*problems: Problem) -> dict[int | str, dict[str, Any]]:
             "summary": problem.detail,
             "value": _body(problem, _EXAMPLE_REQUEST_ID, errors),
         }
+        if problem.retry_after:
+            response["headers"] = _RETRY_AFTER_HEADER
     return responses
 
 

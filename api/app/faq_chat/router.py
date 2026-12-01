@@ -5,17 +5,18 @@ from collections.abc import Callable, Coroutine
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.routing import APIRoute
 
 from app.faq_chat.errors import AssistantUnavailableError
-from app.faq_chat.schemas import AnswerResponse, QuestionRequest
+from app.faq_chat.schemas import ANSWER_EXAMPLES, AnswerResponse, QuestionRequest
 from app.faq_chat.service import AskQuestion
 from app.shared.body_limit import limit_body
 from app.shared.problems import (
     INTERNAL_ERROR,
     REQUEST_ERROR,
     VALIDATION_ERROR,
+    FieldError,
     Problem,
     ProblemResponse,
     problem_response,
@@ -33,7 +34,10 @@ _RETRY_AFTER_SECONDS = "30"
 
 # The same code as in onboarding: each view has its own message for it.
 ASSISTANT_UNAVAILABLE = Problem(
-    503, "ai_unavailable", "The assistant is not available. Try again later."
+    503,
+    "ai_unavailable",
+    "The assistant is not available. Try again later.",
+    retry_after=True,
 )
 
 
@@ -61,12 +65,15 @@ def get_ask_question(request: Request) -> AskQuestion:
 @router.post(
     "/questions",
     summary="Ask the FAQ assistant",
-    responses=problem_responses(
+    response_description="An answer with its sources, or a fixed text without information.",
+    responses={status.HTTP_200_OK: {"content": {"application/json": {"examples": ANSWER_EXAMPLES}}}}
+    | problem_responses(
         REQUEST_ERROR,
         replace(REQUEST_ERROR, status=413),
         VALIDATION_ERROR,
         ASSISTANT_UNAVAILABLE,
         INTERNAL_ERROR,
+        invalid=FieldError(field="question", message="String should have at least 1 character"),
     )
     | RATE_LIMITED_RESPONSES,
 )

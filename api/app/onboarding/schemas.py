@@ -71,6 +71,41 @@ _ATTEMPT_EXAMPLE: dict[str, JsonValue] = {
     },
     "createdAt": "2026-11-29T15:30:00.250000Z",
 }
+_IN_REVIEW_EXAMPLE: dict[str, JsonValue] = {
+    **_ATTEMPT_EXAMPLE,
+    "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "status": "IN_REVIEW",
+    "reason": "FLAGGED",
+    "score": 65,
+    "checks": [
+        {"type": "CHECK_DIGIT", "passed": False, "points": 0, "maxPoints": 35},
+        {"type": "NAME", "passed": True, "points": 30, "maxPoints": 30},
+        {"type": "FACE", "passed": True, "points": 20, "maxPoints": 20},
+        {"type": "SHARPNESS", "passed": True, "points": 15, "maxPoints": 15},
+    ],
+    "flags": ["CHECK_DIGIT_MISMATCH"],
+    "document": {
+        "fullName": "ANA QUISPE",
+        "dni": "41326541",
+        "checkDigit": "1",
+        "birthDate": "1990-01-31",
+        "expiryDate": "2030-01-31",
+    },
+    "createdAt": "2026-11-28T09:00:00Z",
+}
+_REJECTED_EXAMPLE: dict[str, JsonValue] = {
+    **_ATTEMPT_EXAMPLE,
+    "id": "3f333df6-90a4-4fda-8dd3-9485d27cee36",
+    "status": "REJECTED",
+    "reason": "UNDER_AGE",
+    "document": {
+        "fullName": "ANA QUISPE",
+        "dni": "41326541",
+        "checkDigit": "5",
+        "birthDate": "2010-01-31",
+        "expiryDate": "2030-01-31",
+    },
+}
 _SUMMARY_EXAMPLE: dict[str, JsonValue] = {
     "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     "createdAt": "2026-11-28T09:00:00Z",
@@ -80,6 +115,33 @@ _SUMMARY_EXAMPLE: dict[str, JsonValue] = {
     "score": 65,
     "status": "IN_REVIEW",
     "flagCount": 1,
+}
+
+
+# Made-up data. A test checks that the rules give each of these results.
+VERIFICATION_EXAMPLES: dict[str, JsonValue] = {
+    "verified": {"summary": "Verified: every check passed", "value": _ATTEMPT_EXAMPLE},
+    "in_review": {"summary": "In review: one flag was raised", "value": _IN_REVIEW_EXAMPLE},
+    "rejected": {
+        "summary": "Rejected: the holder is under age, even with the highest score",
+        "value": _REJECTED_EXAMPLE,
+    },
+}
+PAGE_EXAMPLES: dict[str, JsonValue] = {
+    "page": {
+        "summary": "A page with one attempt",
+        "value": {"items": [_SUMMARY_EXAMPLE], "page": 1, "pageSize": 20, "total": 1},
+    },
+    "empty": {
+        "summary": "No attempt matches the filters",
+        "value": {"items": [], "page": 1, "pageSize": 20, "total": 0},
+    },
+}
+DETAIL_EXAMPLES: dict[str, JsonValue] = {
+    "detail": {
+        "summary": "An attempt and the customer's other one",
+        "value": {**_ATTEMPT_EXAMPLE, "otherAttempts": [_SUMMARY_EXAMPLE]},
+    }
 }
 
 
@@ -138,8 +200,6 @@ class _AttemptResponse(_Response):
 class VerificationResponse(_AttemptResponse):
     """A recorded attempt. `createdAt` is in UTC."""
 
-    model_config = ConfigDict(json_schema_extra={"examples": [_ATTEMPT_EXAMPLE]})
-
     @classmethod
     def from_recorded(cls, recorded: RecordedAttempt) -> Self:
         attempt = recorded.attempt
@@ -186,12 +246,6 @@ class AttemptSummaryResponse(_Response):
 class AttemptPageResponse(_Response):
     """One page of the history. `total` counts every attempt that matches the filters."""
 
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [{"items": [_SUMMARY_EXAMPLE], "page": 1, "pageSize": 20, "total": 1}]
-        }
-    )
-
     items: list[AttemptSummaryResponse]
     page: int
     page_size: int
@@ -212,10 +266,6 @@ class AttemptDetailResponse(_AttemptResponse):
 
     `document` is what was read in this attempt. `maxPoints` is the current weight of each check.
     """
-
-    model_config = ConfigDict(
-        json_schema_extra={"examples": [{**_ATTEMPT_EXAMPLE, "otherAttempts": [_SUMMARY_EXAMPLE]}]}
-    )
 
     other_attempts: list[AttemptSummaryResponse]
 

@@ -4,7 +4,6 @@ import time
 from collections.abc import Mapping
 from ipaddress import IPv6Address, IPv6Network, ip_address
 from math import ceil
-from typing import Any
 
 from limits import RateLimitItem
 from limits.storage import MemoryStorage
@@ -14,20 +13,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.shared.problems import Problem, problem_response, problem_responses
 
-RATE_LIMITED = Problem(429, "rate_limited", "Too many requests. Wait before trying again.")
+RATE_LIMITED = Problem(
+    429, "rate_limited", "Too many requests. Wait before trying again.", retry_after=True
+)
 # For the `responses` of each limited route, because FastAPI does not know about the middleware.
-RATE_LIMITED_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status: response
-    | {
-        "headers": {
-            "Retry-After": {
-                "description": "Seconds to wait before trying again.",
-                "schema": {"type": "integer", "minimum": 1},
-            }
-        }
-    }
-    for status, response in problem_responses(RATE_LIMITED).items()
-}
+RATE_LIMITED_RESPONSES = problem_responses(RATE_LIMITED)
 
 # Usually a single customer gets a whole /64, so it could use a new address for each request.
 _IPV6_CLIENT_PREFIX = 64
