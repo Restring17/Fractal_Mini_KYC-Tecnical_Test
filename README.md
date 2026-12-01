@@ -1,6 +1,6 @@
 # Fractal_Mini_KYC-Technical_Test
 
-[![CI](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml)
+[![CI](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/actions/workflows/ci.yml)
 
 Mini KYC digital onboarding PoC: Peruvian DNI extraction (Gemini Flash), deterministic scoring, operator dashboard &amp; RAG FAQ assistant.
 
@@ -25,8 +25,10 @@ Peruvian customers; the code, the API and the documents are in English.
 | :--- | :--- |
 | Web | https://web-production-ce620979.up.railway.app |
 | API (Swagger UI) | https://api-production-0be55160.up.railway.app/docs |
+| Mockup (Figma) | https://www.figma.com/design/L5Pxi107pkZoF3aSWP9zKH |
 
-Deployed on Railway from `develop`, only after CI passes. Setup and settings: [`docs/deployment.md`](docs/deployment.md).
+Version 1.0.0, deployed on Railway from `main` (the release branch) only after CI passes. `develop` is
+the integration branch. Setup and settings: [`docs/deployment.md`](docs/deployment.md).
 
 ## Run locally with Docker
 
@@ -144,7 +146,7 @@ The technical design compares each option with its alternatives, including what 
 
 | Check | Result |
 | :--- | :--- |
-| API tests | 744, with 100% branch coverage (CI requires 90%). They include integration tests with MySQL 8.4 |
+| API tests | 745, with 100% branch coverage (CI requires 90%). They include integration tests with MySQL 8.4 |
 | Web tests | 220, with 98.89% branch coverage |
 | Mutation testing of the rules (RNF-20: ≥ 80%) | **98.5%: met** (191 of 194 mutants killed) |
 

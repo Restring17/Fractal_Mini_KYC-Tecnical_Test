@@ -26,7 +26,7 @@ Add a service from this GitHub repository and set:
 | Setting | Value | Why |
 | :--- | :--- | :--- |
 | Root directory | `/api` | Monorepo: Railway only pulls this folder and finds `api/Dockerfile` |
-| Branch | `develop` (switched to `main` at release) | GitFlow |
+| Branch | `main` (`develop` until the 1.0.0 release) | GitFlow |
 | Wait for CI | On | A commit deploys only after the GitHub Actions checks pass |
 | Watch paths | `/api/**` | Changes in `web/` or `docs/` do not redeploy the API |
 | Pre-deploy command | `alembic upgrade head` | Migrations run once per deploy, inside the private network, before the new version goes live |
@@ -56,7 +56,7 @@ Each start sends the FAQ entries to Gemini, for up to 15 s. If that fails, the A
 | Setting | Value |
 | :--- | :--- |
 | Root directory | `/web` |
-| Branch | `develop` (switched to `main` at release) |
+| Branch | `main` (`develop` until the 1.0.0 release) |
 | Wait for CI | On |
 | Watch paths | `/web/**` |
 | Healthcheck path | `/` |

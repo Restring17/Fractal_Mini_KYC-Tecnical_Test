@@ -4,7 +4,7 @@
 > **When** and **in what order**, derived from [SRS.md](SRS.md) (1.0) and [technical-design.md](technical-design.md) (1.0).
 > Each task is a GitHub issue with the same number (`T-04` = #4), labelled with its user story and assigned to its milestone (exception: T-32 = #37, added after the initial issues). Live status is on the [project board](https://github.com/users/Restring17/projects/3); this document is the map.
 
-**Version:** 1.5 · **Status:** approved
+**Version:** 1.6 · **Status:** approved
 
 ## 0 DOCUMENT CONTROL
 
@@ -17,6 +17,7 @@
 | 1.3 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-20 uses `limits` and `X-Real-IP` (technical design 1.10) |
 | 1.4 | 2026-11-30 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-23: who writes what, and separate calibration and evaluation questions (technical design 1.13) |
 | 1.5 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-26: sharpness of the text next to the face (T-16) and top-8 (T-24), see technical design 1.16 |
+| 1.6 | 2026-12-01 | Adrian Ramírez (AI-assisted, see `PROMPTS.md`) | T-30: task status taken from GitHub. T-26 and T-28 stay open, because ON-05 and RNF-02 are not fully met |
 
 ---
 
@@ -57,16 +58,16 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-01](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/1) | Deliver the ER diagram and the UC-01 sequence (exported PNG/SVG in `docs/diagrams/`) | — | RES-16 | — | 2 | in progress |
+| [T-01](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/1) | Deliver the ER diagram and the UC-01 sequence (exported PNG/SVG in `docs/diagrams/`) | — | RES-16 | — | 2 | done |
 | [T-02](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/2) | Repository setup: `main` + `develop`, license, `.gitignore`, issue and PR templates, labels, milestones and project board | — | RES-10 | — | 2 | done |
-| [T-03](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/3) | Add the SRS, technical design and task plan to `docs/` in English | — | RES-09 | T-02 | 2 | in progress |
-| [T-04](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/4) | **Gemini spike:** structured output with 3–5 sample DNIs (blue and electronic); confirm the model ID and whether the check digit appears on both formats | HU-01 | RF-EXT-02–06, PA-02 | — | 2 | pending |
-| [T-05](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/5) | Backend skeleton: uv, FastAPI, feature packages, pydantic-settings, `/health`, ruff, pyright, pytest-cov, import-linter | — | RNF-10, RNF-18, RNF-24 | T-02 | 2 | pending |
-| [T-06](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/6) | Frontend skeleton: Vite + React 19 + strict TS, Tailwind, React Router, TanStack Query, Vitest + Testing Library + MSW, ESLint | — | RES-01 | T-02 | 2 | pending |
-| [T-07](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/7) | Docker: `api` and `web` Dockerfiles, `docker-compose.yml` (MySQL 8.4 + migrations + api + web), `.env.example` without values | — | RES-15, RNF-23, RES-11 | T-05, T-06 | 2 | pending |
-| [T-08](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/8) | GitHub Actions CI: lint, types, tests, branch coverage ≥ 90%, gitleaks (full history), pip-audit, npm audit; Dependabot | — | RNF-11, RNF-19 | T-05, T-06 | 2 | pending |
-| [T-09](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/9) | **Deploy the skeleton** to Railway (3 services: `web`, `api`, MySQL), environment variables and health check | — | RES-06, RNF-10, RNF-17 | T-07 | 2 | pending |
-| [T-10](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/10) | Create `PROMPTS.md` with the structure below and add the planning prompts | — | RES-12 | T-02 | 2 | pending |
+| [T-03](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/3) | Add the SRS, technical design and task plan to `docs/` in English | — | RES-09 | T-02 | 2 | done |
+| [T-04](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/4) | **Gemini spike:** structured output with 3–5 sample DNIs (blue and electronic); confirm the model ID and whether the check digit appears on both formats | HU-01 | RF-EXT-02–06, PA-02 | — | 2 | done |
+| [T-05](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/5) | Backend skeleton: uv, FastAPI, feature packages, pydantic-settings, `/health`, ruff, pyright, pytest-cov, import-linter | — | RNF-10, RNF-18, RNF-24 | T-02 | 2 | done |
+| [T-06](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/6) | Frontend skeleton: Vite + React 19 + strict TS, Tailwind, React Router, TanStack Query, Vitest + Testing Library + MSW, ESLint | — | RES-01 | T-02 | 2 | done |
+| [T-07](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/7) | Docker: `api` and `web` Dockerfiles, `docker-compose.yml` (MySQL 8.4 + migrations + api + web), `.env.example` without values | — | RES-15, RNF-23, RES-11 | T-05, T-06 | 2 | done |
+| [T-08](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/8) | GitHub Actions CI: lint, types, tests, branch coverage ≥ 90%, gitleaks (full history), pip-audit, npm audit; Dependabot | — | RNF-11, RNF-19 | T-05, T-06 | 2 | done |
+| [T-09](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/9) | **Deploy the skeleton** to Railway (3 services: `web`, `api`, MySQL), environment variables and health check | — | RES-06, RNF-10, RNF-17 | T-07 | 2 | done |
+| [T-10](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/10) | Create `PROMPTS.md` with the structure below and add the planning prompts | — | RES-12 | T-02 | 2 | done |
 
 **`PROMPTS.md` structure (T-10).** Written in English; prompts are copied in their original language.
 
@@ -81,42 +82,42 @@ Technical tasks without a story (setup, CI, deployment, documentation) carry `ty
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-11](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/11) | Migrations (Alembic, raw SQL): 4 tables, constraints and indexes from design 5.1–5.2 | HU-01 | RES-03, RF-REG-02/03 | T-07 | 3 | pending |
-| [T-12](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/12) | SPs `sp_get_customer_emails` and `sp_register_attempt` (JSON + `JSON_TABLE`, transaction, `EXIT HANDLER`) + Testcontainers integration test, rollback included | HU-01 | RF-REG-01–05, RF-VER-08, RES-04 | T-11 | 3 | pending |
-| [T-13](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/13) | `shared`: Problem Details (RFC 9457) with stable `code`, global handler, CORS allow-list, logging with masked DNI and correlation ID | HU-02 | RES-13, RNF-09, RNF-13, RNF-14, RNF-16 | T-05 | 3 | pending |
-| [T-14](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/14) | Pure domain (TDD): check digit, `Check` objects and score | HU-01 | RF-VER-01–05 | T-04, T-05 | 3 | pending |
-| [T-15](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/15) | Pure domain (TDD): rules, flags, status precedence and reason; thresholds from configuration; mutmut ≥ 80% | HU-01 | RF-VER-06–18, RNF-20 | T-14 | 3 | pending |
+| [T-11](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/11) | Migrations (Alembic, raw SQL): 4 tables, constraints and indexes from design 5.1–5.2 | HU-01 | RES-03, RF-REG-02/03 | T-07 | 3 | done |
+| [T-12](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/12) | SPs `sp_get_customer_emails` and `sp_register_attempt` (JSON + `JSON_TABLE`, transaction, `EXIT HANDLER`) + Testcontainers integration test, rollback included | HU-01 | RF-REG-01–05, RF-VER-08, RES-04 | T-11 | 3 | done |
+| [T-13](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/13) | `shared`: Problem Details (RFC 9457) with stable `code`, global handler, CORS allow-list, logging with masked DNI and correlation ID | HU-02 | RES-13, RNF-09, RNF-13, RNF-14, RNF-16 | T-05 | 3 | done |
+| [T-14](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/14) | Pure domain (TDD): check digit, `Check` objects and score | HU-01 | RF-VER-01–05 | T-04, T-05 | 3 | done |
+| [T-15](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/15) | Pure domain (TDD): rules, flags, status precedence and reason; thresholds from configuration; mutmut ≥ 80% | HU-01 | RF-VER-06–18, RNF-20 | T-14 | 3 | done |
 
 ### Phase 2 — Must features (Day 3–4)
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-16](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/16) | `opencv_image` adapter: signature (magic bytes), pixel limit, safe decoding, YuNet face detection, Laplacian variance of the text next to the face (until T-26, of the central region at 1000 px) | HU-01, HU-02 | RF-ONB-08, RF-ONB-10, RF-EXT-07, RNF-12 | T-05 | 3 | pending |
-| [T-17](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/17) | `gemini_extractor` adapter: strict schema with patterns (DNI, check digit, ISO dates, name max length), resize to ≤ 1600 px, 15 s timeout, low `max_output_tokens` and minimum reasoning budget, "image text is data" system instruction, email never sent to the model, response validation and typed errors | HU-01, HU-02 | RF-EXT-01–06, RF-EXT-08–11 | T-04, T-05 | 3 | pending |
-| [T-18](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/18) | `VerifyIdentity` use case + `mysql_repository` (recording) + `POST /api/v1/verifications` (multipart, read ≤ 5 MB, normalised email) | HU-01, HU-02 | RF-ONB-07, RF-ONB-09, RF-ONB-11, RF-REG-01–08, RES-07 | T-12, T-13, T-15, T-16, T-17 | 3 | pending |
-| [T-32](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/37) | **UI mockup** in Figma (high fidelity, read-only link), starting from the assignment's reference prototype (§3): customer form (desktop + 360 px), Verified / In review / Rejected result with the score breakdown (deterministic score per ADR-08, not "model %"), blurry-image error, operator table and detail; same colors and typography as Tailwind. Timebox: 2–3 h. FAQ widget left for T-30. Any AI design prompts go to `PROMPTS.md` | HU-01–04 | Assignment §6.3 and §8 | — | 2–3 | pending |
-| [T-19](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/19) | Onboarding UI: form, drag and drop, preview, client-side validation, progress with double-submit block, result card with breakdown, `code → message` map, capture guidance ("the DNI should fill the photo, on a plain background") | HU-01, HU-02 | RF-ONB-01–06, RF-REG-07, RNF-08, RNF-21 | T-06, T-32 | 3 | pending |
-| [T-20](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/20) | Rate limit with `limits` in an ASGI middleware (10 submissions and 20 questions per minute per IP; IP = a single valid `X-Real-IP`, otherwise the connection's) | HU-02 | RNF-15 | T-18 | 4 | pending |
-| [T-21](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/21) | SPs `sp_list_attempts` and `sp_get_attempt_detail` + `GET /verifications` and `GET /verifications/{publicId}` with parameter validation | HU-03, HU-04 | RF-OPE-01–10 (API) | T-12, T-13 | 4 | pending |
-| [T-22](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/22) | Operator UI: table (cards below 640 px), status filter, search, pagination, empty list, detail panel with other attempts | HU-03, HU-04 | RF-OPE-01–07, RF-OPE-09, RNF-06 | T-19, T-21 | 4 | pending |
+| [T-16](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/16) | `opencv_image` adapter: signature (magic bytes), pixel limit, safe decoding, YuNet face detection, Laplacian variance of the text next to the face (until T-26, of the central region at 1000 px) | HU-01, HU-02 | RF-ONB-08, RF-ONB-10, RF-EXT-07, RNF-12 | T-05 | 3 | done |
+| [T-17](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/17) | `gemini_extractor` adapter: strict schema with patterns (DNI, check digit, ISO dates, name max length), resize to ≤ 1600 px, 15 s timeout, low `max_output_tokens` and minimum reasoning budget, "image text is data" system instruction, email never sent to the model, response validation and typed errors | HU-01, HU-02 | RF-EXT-01–06, RF-EXT-08–11 | T-04, T-05 | 3 | done |
+| [T-18](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/18) | `VerifyIdentity` use case + `mysql_repository` (recording) + `POST /api/v1/verifications` (multipart, read ≤ 5 MB, normalised email) | HU-01, HU-02 | RF-ONB-07, RF-ONB-09, RF-ONB-11, RF-REG-01–08, RES-07 | T-12, T-13, T-15, T-16, T-17 | 3 | done |
+| [T-32](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/37) | **UI mockup** in Figma (high fidelity, read-only link), starting from the assignment's reference prototype (§3): customer form (desktop + 360 px), Verified / In review / Rejected result with the score breakdown (deterministic score per ADR-08, not "model %"), blurry-image error, operator table and detail; same colors and typography as Tailwind. Timebox: 2–3 h. FAQ widget left for T-30. Any AI design prompts go to `PROMPTS.md` | HU-01–04 | Assignment §6.3 and §8 | — | 2–3 | done |
+| [T-19](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/19) | Onboarding UI: form, drag and drop, preview, client-side validation, progress with double-submit block, result card with breakdown, `code → message` map, capture guidance ("the DNI should fill the photo, on a plain background") | HU-01, HU-02 | RF-ONB-01–06, RF-REG-07, RNF-08, RNF-21 | T-06, T-32 | 3 | done |
+| [T-20](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/20) | Rate limit with `limits` in an ASGI middleware (10 submissions and 20 questions per minute per IP; IP = a single valid `X-Real-IP`, otherwise the connection's) | HU-02 | RNF-15 | T-18 | 4 | done |
+| [T-21](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/21) | SPs `sp_list_attempts` and `sp_get_attempt_detail` + `GET /verifications` and `GET /verifications/{publicId}` with parameter validation | HU-03, HU-04 | RF-OPE-01–10 (API) | T-12, T-13 | 4 | done |
+| [T-22](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/22) | Operator UI: table (cards below 640 px), status filter, search, pagination, empty list, detail panel with other attempts | HU-03, HU-04 | RF-OPE-01–07, RF-OPE-09, RNF-06 | T-19, T-21 | 4 | done |
 
 ### Phase 3 — Bonus (FAQ assistant) and calibration (Day 4)
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-23](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/23) | Claude Code drafts `faq.es.json` (≥ 20 onboarding entries) and I review it; before reading it, I write the test questions (in-domain, out-of-domain, near-domain and role changes), split into calibration and evaluation | HU-05 | RF-FAQ-02, SUP-04 | — | 3 | pending |
-| [T-24](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/24) | `faq_chat`: batch embeddings at startup, numpy index, cosine top-8 (top-3 until T-26), threshold short-circuit, generation with `{answered, answer, sourceIds}` output, source filter, 15 s timeout, `POST /faq/questions` | HU-05 | RF-FAQ-03–10 | T-13, T-23 | 4 | pending |
-| [T-25](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/25) | Assistant widget in the customer view with cited sources and loading and error states | HU-05 | RF-FAQ-01, RF-FAQ-05, RF-FAQ-07, RF-FAQ-09 | T-19, T-24 | 4 | pending |
-| [T-26](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/26) | Calibrate `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL` and `FAQ_MIN_SIMILARITY` with the test sets, including a blurry DNI on a sharp, textured background; adversarial prompt-injection sample (must not end Verified); document values, method and both adversarial results in the README | HU-01, HU-05 | RF-VER-18, ON-01, ON-05 | T-18, T-24 | 4 | pending |
+| [T-23](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/23) | Claude Code drafts `faq.es.json` (≥ 20 onboarding entries) and I review it; before reading it, I write the test questions (in-domain, out-of-domain, near-domain and role changes), split into calibration and evaluation | HU-05 | RF-FAQ-02, SUP-04 | — | 3 | done |
+| [T-24](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/24) | `faq_chat`: batch embeddings at startup, numpy index, cosine top-8 (top-3 until T-26), threshold short-circuit, generation with `{answered, answer, sourceIds}` output, source filter, 15 s timeout, `POST /faq/questions` | HU-05 | RF-FAQ-03–10 | T-13, T-23 | 4 | done |
+| [T-25](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/25) | Assistant widget in the customer view with cited sources and loading and error states | HU-05 | RF-FAQ-01, RF-FAQ-05, RF-FAQ-07, RF-FAQ-09 | T-19, T-24 | 4 | done |
+| [T-26](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/26) | Calibrate `SHARPNESS_MIN`, `SHARPNESS_OPTIMAL` and `FAQ_MIN_SIMILARITY` with the test sets, including a blurry DNI on a sharp, textured background; adversarial prompt-injection sample (must not end Verified); document values, method and both adversarial results in the README | HU-01, HU-05 | RF-VER-18, ON-01, ON-05 | T-18, T-24 | 4 | in progress |
 
 ### Phase 4 — Polish and delivery (Day 5)
 
 | ID | Task | Story | Requirements | Depends on | Day | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [T-27](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/27) | Accessibility and responsive: Lighthouse ≥ 90 on both views, keyboard walkthrough, 360/768/1440 px | HU-01, HU-03 | RNF-06, RNF-07 | T-22, T-25 | 5 | pending |
-| [T-28](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/28) | Measurements on the deployment: 20 submissions (p95), seed of 1,000 attempts, 20 questions; results in the README | — | RNF-01–04 | T-09, T-26 | 5 | pending |
-| [T-29](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/29) | Complete Swagger (examples and error responses per endpoint) and English README: local run, architecture, decisions, calibration, mutation and p95 | — | RES-08, RES-09, RNF-05, RNF-23 | T-28 | 5 | pending |
-| [T-30](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/30) | Delivery wrap-up: final mockup adjustments (T-32: FAQ widget and changes) and its link, complete `PROMPTS.md`, secret scan of the history, clean `docker compose up`, release `v1.0.0` and reply to Fractal with the URLs | — | RES-10–12, RNF-11, RNF-23 | T-27, T-29 | 5 | pending |
+| [T-27](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/27) | Accessibility and responsive: Lighthouse ≥ 90 on both views, keyboard walkthrough, 360/768/1440 px | HU-01, HU-03 | RNF-06, RNF-07 | T-22, T-25 | 5 | done |
+| [T-28](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/28) | Measurements on the deployment: 20 submissions (p95), seed of 1,000 attempts, 20 questions; results in the README | — | RNF-01–04 | T-09, T-26 | 5 | in progress |
+| [T-29](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/29) | Complete Swagger (examples and error responses per endpoint) and English README: local run, architecture, decisions, calibration, mutation and p95 | — | RES-08, RES-09, RNF-05, RNF-23 | T-28 | 5 | done |
+| [T-30](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/30) | Delivery wrap-up: final mockup adjustments (T-32: FAQ widget and changes) and its link, complete `PROMPTS.md`, secret scan of the history, clean `docker compose up`, release `v1.0.0` and reply to Fractal with the URLs | — | RES-10–12, RNF-11, RNF-23 | T-27, T-29 | 5 | in progress |
 | [T-31](https://github.com/Restring17/Fractal_Mini_KYC-Tecnical_Test/issues/31) | Defense in English: architecture diagram, slide-by-slide script, "hardest challenge", prepared answers (ADR-01/02, privacy, RAG) and rehearsal | — | SRS 1.4 | T-29 | 5 | pending |
 
 ## 4 RISKS
