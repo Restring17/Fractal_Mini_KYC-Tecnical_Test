@@ -79,7 +79,7 @@ def test_allowed_origins_reject_a_wildcard(monkeypatch: pytest.MonkeyPatch) -> N
 THRESHOLD_VARIABLES = ("SCORE_REJECT", "SCORE_VERIFY", "SHARPNESS_MIN", "SHARPNESS_OPTIMAL")
 
 
-def test_evaluation_thresholds_default_to_the_design_values(
+def test_evaluation_thresholds_default_to_the_calibrated_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for name in THRESHOLD_VARIABLES:
@@ -88,7 +88,7 @@ def test_evaluation_thresholds_default_to_the_design_values(
     settings = Settings()
 
     assert (settings.score_reject, settings.score_verify) == (60, 85)
-    assert (settings.sharpness_min, settings.sharpness_optimal) == (60.0, 120.0)
+    assert (settings.sharpness_min, settings.sharpness_optimal) == (190.0, 300.0)
 
 
 def test_evaluation_thresholds_are_read_from_the_environment(
@@ -189,14 +189,14 @@ def test_invalid_extraction_settings_fail_fast(
         Settings()
 
 
-def test_faq_settings_default_to_the_design_values(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_faq_settings_default_to_the_calibrated_values(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("GEMINI_EMBEDDING_MODEL", "FAQ_MIN_SIMILARITY"):
         monkeypatch.delenv(name, raising=False)
 
     settings = Settings()
 
     assert settings.gemini_embedding_model == "gemini-embedding-001"
-    assert settings.faq_min_similarity == 0.6
+    assert settings.faq_min_similarity == 0.64
 
 
 @pytest.mark.parametrize("value", ["0", "0.75", "1"])

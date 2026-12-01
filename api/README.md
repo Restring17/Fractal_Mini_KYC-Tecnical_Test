@@ -54,6 +54,14 @@ startup downloads anything. SHA-256:
 When the model loads, OpenCV 5 logs a harmless `setPreferableTarget` warning.
 The image tests use a public RENIEC specimen, not a real person's document.
 
+## Image inspection
+
+`app/onboarding/adapters/opencv_image.py` looks for the face in four orientations and measures the
+sharpness of the text to its right. With several, the lowest value counts. Without that text,
+it measures the centre and reports no face. `SHARPNESS_MIN` (190) and `SHARPNESS_OPTIMAL` (300)
+only make sense with this measure: if you change it, calibrate them again. The method and its
+limits are in the [main README](../README.md#threshold-calibration-t-26).
+
 ## Document extraction
 
 `OCR_PROVIDER` selects the extractor (only `gemini` for now) in
@@ -97,7 +105,8 @@ information and the text is fixed. Never write personal data in a question: it i
   tries again, at least 30 s after the previous attempt started. Until then, the answer is a `503`.
 - `GEMINI_EMBEDDING_MODEL` must be a model with the same API as `gemini-embedding-001`.
   `gemini-embedding-2` needs changes in `gemini_embedder.py`, and is rejected until then.
-- Below `FAQ_MIN_SIMILARITY` (0.60, not calibrated yet), the generator is not called. A question
+- Each question retrieves the 8 most similar entries (`_TOP_K` in `service.py`).
+- Below `FAQ_MIN_SIMILARITY` (0.64, calibrated in T-26), the generator is not called. A question
   uses one embedding request and, if it reaches the threshold, one request of `GEMINI_MODEL`,
   which shares its quota with the document extraction.
 - The prompt is in `app/faq_chat/adapters/prompts/faq_answer.txt`.
@@ -147,4 +156,5 @@ image runs the API and, as the `migrate` service in `docker-compose.yml`, the Al
 `PORT` defaults to 8000 (Railway sets its own). `ALLOWED_ORIGINS` is a comma-separated allow-list
 of browser origins; `*` is rejected at startup.
 
-`spikes/` holds throwaway scripts (T-04) and is not part of the application.
+`spikes/` is not part of the application: it has a throwaway script (T-04) and the calibration one
+(T-26). The calibration script needs local samples, and its last three steps use Gemini's quota.

@@ -69,7 +69,7 @@ async def test_returns_the_answer_with_its_sources(
     assert response.headers["cache-control"] == "no-store"
     assert assistant.embedder.questions == ["¿Qué necesito?"]
     [(question, entries)] = assistant.generator.calls
-    assert (question, len(entries)) == ("¿Qué necesito?", 3)
+    assert (question, len(entries)) == ("¿Qué necesito?", 8)
 
 
 async def test_below_the_configured_threshold_the_answer_is_fixed(assistant: FakeAssistant) -> None:

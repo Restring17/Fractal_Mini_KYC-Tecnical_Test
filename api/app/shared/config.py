@@ -24,14 +24,14 @@ class Settings(BaseSettings):
     ocr_provider: Literal["gemini"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
-    # FAQ assistant. The similarity is a starting point to calibrate (T-26).
+    # FAQ assistant. The similarity was calibrated in T-26 (README).
     gemini_embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
-    faq_min_similarity: float = Field(default=0.6, ge=0, le=1, allow_inf_nan=False)
-    # Evaluation thresholds (RF-VER-18, RF-ONB-10). Defaults to calibrate with real photos (T-26).
+    faq_min_similarity: float = Field(default=0.64, ge=0, le=1, allow_inf_nan=False)
+    # Evaluation thresholds (RF-VER-18, RF-ONB-10). The sharpness was calibrated in T-26 (README).
     score_reject: int = Field(default=60, ge=0, le=100)
     score_verify: int = Field(default=85, ge=0, le=100)
-    sharpness_min: float = Field(default=60.0, ge=0, allow_inf_nan=False)
-    sharpness_optimal: float = Field(default=120.0, ge=0, allow_inf_nan=False)
+    sharpness_min: float = Field(default=190.0, ge=0, allow_inf_nan=False)
+    sharpness_optimal: float = Field(default=300.0, ge=0, allow_inf_nan=False)
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

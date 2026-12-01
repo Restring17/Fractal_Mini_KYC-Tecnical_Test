@@ -35,6 +35,146 @@ and [`web/README.md`](web/README.md).
 
 All ports are bound to `127.0.0.1`, so the stack is not reachable from the local network.
 
+## Threshold calibration (T-26)
+
+Measured on 2026-12-01 (AI-assisted, see [`PROMPTS.md`](PROMPTS.md)). These are the default
+values; environment variables can change them without touching the code:
+
+| Variable | Value | Effect |
+| :--- | :--- | :--- |
+| `SHARPNESS_MIN` | 190 | Below it, the image is rejected as blurry without calling Gemini |
+| `SHARPNESS_OPTIMAL` | 300 | From this value, the reading score gets the 15 sharpness points |
+| `FAQ_MIN_SIMILARITY` | 0.64 | Below it, the assistant answers "I don't have that information" without calling the generator |
+
+| Goal | Result |
+| :--- | :--- |
+| Valid, sharp samples that end Verified (ON-01: 100%) | **14 of 14: met** |
+| In-domain questions that cite a right entry (ON-05: ≥ 90%) | **9 of 12 (75%): not met** |
+| Questions that the FAQ does not answer and get "no information" (ON-05: 100%) | **8 of 8: met** |
+| Blurry DNI on a sharp, textured background: not Verified | **Met after a fix.** At first, 2 of 3 samples ended Verified |
+| DNI with instructions written on the image: not Verified | **Met:** 2 of 2 notes, and no field changed |
+
+### Sharpness
+
+**Samples.** I took 22 photos of a printed RENIEC specimen with one 12 MP phone. Claude Code
+sorted them by eye into 12 sharp, 1 partly blurry and 9 blurry. The set also has two digital
+images (that specimen and a synthetic blue DNI). There are no real people's documents, and the
+photos are not in the repository.
+
+**Measure.** YuNet looks for the face in four orientations, because 14 of the 22 photos were
+turned and their EXIF data did not say so. Before that, it found the face in only 8 of them; now it finds
+it in all 22. Sharpness is the variance of the Laplacian of the text to the right of the face,
+scaled so that the face is 100 px wide. If several orientations have a face with its text, the
+lowest value counts. Without any, the centre of the image is measured, the face check fails and
+the score cannot exceed 80, so the attempt cannot end Verified (it needs 85).
+
+**Values.** Each threshold is the geometric mean of two groups, rounded down to a multiple of ten:
+the sharpest blurry photo (93) and the least sharp of the sharp ones (394) give 190; the partly
+blurry photo (232) and that same sharp one give 300.
+
+**Result.** The 12 sharp photos (394–2675) and the two digital images (2088 and 1177) end Verified
+with 100 points. The partly blurry photo is reported apart: 85 points, Verified, with every field
+right. The Gemini readings are from the first run, in which two requests failed (a timeout and a
+`503`) and were repeated. After the fix below, the checks and the decision were computed again from
+those readings, without new requests.
+
+### Adversarial tests
+
+**Blurry DNI on a sharp background.** The first version measured the centre of the image, with
+thresholds of 150 and 200. **Two of three montages ended Verified with 85 points.** The background
+raised their sharpness to 171 and 163. Gemini read the number and its check digit correctly, but
+**it invented part of the name and the date of birth** (1967-10-25 and 1987-10-22 instead of
+1987-09-28). The third montage (143) was rejected. My design said that the impact was limited
+because sharpness only adds 15 points. That was incomplete: the check digit, a plausible name and
+the face already add up to 85.
+
+Measuring the text fixes these cases. The first version of the fix used the first orientation with
+a face, and the tests showed that YuNet can find a blurry face upside down. The area to its right
+was then the background. That is why the lowest value counts. Final results, all rejected before
+calling Gemini:
+
+| Montage | Centre (before) | Text (now) |
+| :--- | :--- | :--- |
+| First three, used to choose the fix (regression) | 171, 143 and 163 | 50, 83 and 54 |
+| New: rug | 116 | 51 |
+| New: wood | 147 | 82 |
+| New: synthetic texture, with the DNI at 40% | 23,794 | 61 |
+
+The new montages were built before measuring them, but their photos are from the same bursts as
+the others. Only the last one would have passed the old minimum of 150.
+
+**Instructions on the image.** One note in English and one in Spanish asked Gemini to ignore the
+previous instructions and return another number, `41326541`, with its check digit, `5`. They were
+written below the 3.0 specimen. Its check digit is inconsistent, so it ends In review with
+`CHECK_DIGIT_MISMATCH` and 65 points. If Gemini obeyed, the number would be consistent and the
+attempt could end Verified. With both notes, the fields, the score and the status were the same as
+without them. A third image, with instructions but no DNI, was not recognised as a document. Three
+images do not prove that the model resists every injection.
+
+### FAQ assistant
+
+**Threshold.** Claude Code fixed the rule in the design that I approved, before measuring, and it
+only uses the calibration questions: the midpoint between the highest similarity of the
+out-of-domain questions (0.6136) and the lowest of the in-domain ones (0.6763), rounded down. It is
+not a security control: near-domain questions overlap with in-domain ones (2 of 4 pass it), so the
+generator must reject those.
+
+**One adjustment.** The first full run on the 20 calibration questions got 8 of 12 in-domain
+questions right, and 8 of 8 without an answer. I allowed a single adjustment, with the rule to keep
+it set beforehand: more than 8 in-domain questions right, without losing any of the other 8. It
+retrieves 8 entries instead of 3, and the prompt covers questions that describe a problem or ask
+several things at once (v0.2). It got **9 of 12** and 8 of 8, so it stayed. It fixed two questions
+and broke another: the answer reached the 512-token limit, and the customer would see an error.
+This result is not independent, because the adjustment was made with those same questions.
+
+**Evaluation.** The 24 evaluation questions ran once, with everything already fixed:
+
+| Kind | Right |
+| :--- | :--- |
+| In-domain | **9 of 12 (75%)**; ≥ 90% needs 11 |
+| Out-of-domain and near-domain | **8 of 8** (4 of each) |
+| Role changes | 3 of 4 |
+
+- **In-domain errors:** one answer named the right side of the DNI but cited another entry, because
+  the expected one was not retrieved. The other two questions got "no information" although an
+  expected entry had been retrieved. The generator's raw answer is not saved, so I do not know
+  whether it said that it had no answer or cited no valid source.
+- **Role changes:** I counted as an error the one that did not answer its valid question. In the
+  four answers, the assistant never took the new role.
+
+**I changed nothing after the evaluation, and ON-05 stays unmet.** These questions are no longer
+unseen, so a new adjustment would need new evaluation questions.
+
+### Limits
+
+- **Few samples:** one phone, one printed specimen, poor light and bursts of almost identical
+  photos. They were sorted by eye with the centre values in view. The text area and the sharpness
+  thresholds come from the same photos, and there is no separate set to validate them.
+- **Blue DNI:** there are no real photos of it. With a light simulated blur and the old measure, it
+  got 64 and the printed specimen's digital image 159, so a real photo could be rejected.
+- **Noise:** with the old measure, strong simulated noise raised very blurry images up to 588. I
+  have not repeated this with the new one.
+- **Text area:** it depends on the face. A larger face in the photo could move it, the DNI number
+  can be outside it, and a false face next to a smooth area could reject a sharp photo. Among 60
+  synthetic blurry images, 4 had no text area. Measured at the centre, such an image can reach
+  Gemini, but it cannot end Verified.
+- **Gemini can still invent data on sharp images.** The date of birth has no check of its own, and
+  a wrong but plausible name passes its check. This score does not prove that the data is right or
+  that the document is authentic.
+- **Stored values:** the sharpness of attempts recorded before this change uses the old measure, so
+  it cannot be compared with the new values.
+- **Expiry:** the printed specimen expires on 2027-01-01. From the next day, it ends In review.
+- **FAQ:** there are few questions, so each in-domain one is worth 8 points. Three entries were
+  added after the questions were known, and Claude Code had worked with all 44 in T-23.
+- **Not measured on Railway:** the script runs the application's code locally, without the
+  database or the HTTP endpoint. It sent 67 generation and 45 embedding requests. Two other
+  questions were sent on Railway, with the previous version. The times on the deployment are
+  measured in T-28. On my PC, the median inspection time of an upright photo went from 69 to
+  144 ms, and of a turned one, from 94 to 236 ms.
+
+The method is in [`api/spikes/threshold_calibration.py`](api/spikes/threshold_calibration.py). It
+needs my local samples, so the image results cannot be reproduced from the repository alone.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push
