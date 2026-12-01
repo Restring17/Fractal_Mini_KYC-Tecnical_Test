@@ -1387,6 +1387,20 @@ The version is now 1.0.0 in the API, in the web and in their lock files, with no
 
 Result: 1 more test in the API, 745 in total, 100% branch coverage, with ruff, Pyright, import-linter and pip-audit clean. The 220 web tests passed, with 98.89% branch coverage, and lint, types, build and npm audit are clean.
 
+I pushed the branch without opening the PR and sent Claude the read-only link of the mockup:
+
+```text
+https://www.figma.com/proto/L5Pxi107pkZoF3aSWP9zKH/Fractal-Mini-KYC---Mockup?node-id=0-1&t=Uvl0G14UvaljkeMt-1
+
+Link en modo lectura completo
+```
+
+Claude opened it in its browser, where Figma showed the sign-in option, so no account was needed. It removed the `t` parameter from the link in the README, because the link also works without it. Going through the screens, it found a mistake of its own: screen 10 was missing, because it was a loose component instance and this view only shows frames. It put it inside a frame and checked again that the 10 screens appear.
+
+Then Claude cloned the pushed branch (`16c8e2e`) inside an isolated Docker engine (`docker:dind`, in a temporary privileged container) with no images or volumes, and followed the README with random passwords and a fake Gemini key. From `git clone` until the API and the web answered, it took 65 s (RNF-23: ≤ 10 min). `/health` returned 200 with the database `up`, the migrations finished without errors, OpenAPI showed 1.0.0, both web views returned 200, the list of attempts was empty, and a blurred copy of the RENIEC specimen got a 422 `blurry_image`. As expected with a fake key, Gemini rejected the embeddings request (400), and the API started with the `FAQ assistant not ready` warning. At that moment, Docker had not finished the first health check of the web. Claude deleted the container and its volume afterwards. The README changes after `16c8e2e` only add the mockup link and this result; the installation steps are the same.
+
+Claude sent no photos or questions to Gemini, and nothing to Railway. **Not checked:** the installation on another computer, the DNI reading and the assistant with the real Gemini in version 1.0.0, the release on Railway, and an independent code review. This entry ends before the release: its prompts, and those of T-31, go in the T-31 PR.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |
