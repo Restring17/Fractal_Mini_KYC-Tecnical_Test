@@ -156,5 +156,10 @@ image runs the API and, as the `migrate` service in `docker-compose.yml`, the Al
 `PORT` defaults to 8000 (Railway sets its own). `ALLOWED_ORIGINS` is a comma-separated allow-list
 of browser origins; `*` is rejected at startup.
 
-`spikes/` is not part of the application: it has a throwaway script (T-04) and the calibration one
-(T-26). The calibration script needs local samples, and its last three steps use Gemini's quota.
+`spikes/` is not part of the application: it has a throwaway script (T-04), the calibration one
+(T-26) and two for the measurements on the deployment (T-28). The calibration script needs local
+samples, and its last three steps use Gemini's quota. `performance_measurements.py` also needs
+them, and its `run` step sends real requests that use the quota and record attempts.
+`performance_seed.py` writes to the database and deletes from it, so read
+[its instructions](../docs/deployment.md#temporary-seed-for-the-measurements) first. Its
+integration tests run it against MySQL 8.4.
