@@ -64,7 +64,7 @@ export function AttemptFilters({
               value={term}
               aria-invalid={isTermInvalid}
               aria-describedby={isTermInvalid ? SEARCH_ERROR_ID : undefined}
-              className={`${field} pr-3 pl-10 placeholder:text-slate-500 aria-invalid:border-red-700 aria-invalid:bg-red-50`}
+              className={`${field} pr-3 pl-10 placeholder:text-slate-500 aria-invalid:border-red-700 aria-invalid:bg-red-50 aria-invalid:placeholder:text-slate-600`}
               onChange={(event) => {
                 onTermChange(event.target.value)
               }}

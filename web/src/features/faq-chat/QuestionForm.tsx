@@ -93,7 +93,7 @@ export function QuestionForm({ onAnswer }: { onAnswer: (turn: Turn) => void }) {
       <Button
         type="submit"
         aria-disabled={question.isPending}
-        className="w-full aria-disabled:cursor-not-allowed"
+        className="w-full"
       >
         Enviar
       </Button>

@@ -24,6 +24,7 @@ export function OperatorPage() {
   const [isTermInvalid, setIsTermInvalid] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLElement>(null)
   const attempts = useAttempts(filters, page)
 
   const isSearchRejected =
@@ -59,6 +60,12 @@ export function OperatorPage() {
     searchRef.current?.focus()
   }
 
+  function retry() {
+    void attempts.refetch()
+    // The button that was pressed disappears.
+    resultsRef.current?.focus()
+  }
+
   let results: ReactNode
   if (attempts.isPending) {
     results = <Loading>Cargando intentos…</Loading>
@@ -67,7 +74,7 @@ export function OperatorPage() {
       <LoadError
         title="No pudimos cargar los intentos"
         error={attempts.error}
-        onRetry={() => void attempts.refetch()}
+        onRetry={retry}
       />
     )
   } else if (attempts.data.items.length === 0) {
@@ -93,6 +100,7 @@ export function OperatorPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      <title>Historial de verificaciones · KYC</title>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Historial de verificaciones</h1>
         <p className="text-slate-600">Revisa los intentos de verificación y su estado.</p>
@@ -109,7 +117,13 @@ export function OperatorPage() {
             applyFilters({ status })
           }}
         />
-        <section aria-label="Resultados" aria-busy={attempts.isFetching}>
+        <section
+          ref={resultsRef}
+          tabIndex={-1}
+          aria-label="Resultados"
+          aria-busy={attempts.isFetching}
+          className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
           {results}
         </section>
       </div>

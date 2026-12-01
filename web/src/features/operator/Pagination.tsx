@@ -28,7 +28,7 @@ export function Pagination({ shown, page, onPageChange }: PaginationProps) {
         <PageButton
           label="Página anterior"
           Icon={ChevronLeft}
-          disabled={page === 1}
+          isDisabled={page === 1}
           onClick={() => {
             onPageChange(page - 1)
           }}
@@ -36,7 +36,7 @@ export function Pagination({ shown, page, onPageChange }: PaginationProps) {
         <PageButton
           label="Página siguiente"
           Icon={ChevronRight}
-          disabled={page >= pageCount}
+          isDisabled={page >= pageCount}
           onClick={() => {
             onPageChange(page + 1)
           }}
@@ -49,18 +49,21 @@ export function Pagination({ shown, page, onPageChange }: PaginationProps) {
 interface PageButtonProps {
   label: string
   Icon: LucideIcon
-  disabled: boolean
+  /** Not `disabled`: the button would lose the focus on the first and last pages. */
+  isDisabled: boolean
   onClick: () => void
 }
 
-function PageButton({ label, Icon, disabled, onClick }: PageButtonProps) {
+function PageButton({ label, Icon, isDisabled, onClick }: PageButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
-      disabled={disabled}
-      className="flex size-11 items-center justify-center rounded-lg border border-slate-500 not-disabled:hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500"
-      onClick={onClick}
+      aria-disabled={isDisabled}
+      className="flex size-11 items-center justify-center rounded-lg border border-slate-500 not-aria-disabled:hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:border-slate-200 aria-disabled:bg-slate-100 aria-disabled:text-slate-500"
+      onClick={() => {
+        if (!isDisabled) onClick()
+      }}
     >
       <Icon size={20} nonScalingStroke />
     </button>

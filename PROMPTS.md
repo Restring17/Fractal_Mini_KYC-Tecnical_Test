@@ -1199,6 +1199,48 @@ Claude also made 47 deliberate changes to the new code in a copy outside the rep
 
 Result: 38 more tests in the API, 719 in total, with 100% branch coverage, and ruff, Pyright and import-linter clean. **Not checked:** the new version on Railway, the times on the deployment (T-28), real photos of the blue DNI, other phones, and an independent code review. The web tests and the domain's mutation tests were not repeated, because that code did not change.
 
+After I merged the PR, Claude checked the deployment with read-only requests: CI passed on `develop`, the `api` deployment succeeded, its health check returned `200` with the database `up`, and the web returned `200`. The web did not change, so it did not need a deployment. Claude did not check the assistant's startup in the log, and sent no questions or verifications to the new version.
+
+Issue #26 was still open because ON-05 is not met. I decided to leave it open:
+
+```text
+Dejarla abierta
+```
+
+I then confirmed it, and said that the three thresholds were not set on Railway, so it uses the defaults in the code:
+
+```text
+Dejamos abierta esa issue porque luego solucionamos cuando tengamos la 1.0 me parece. Por ahora centrarnos en lo demas. Lo de railway no estaban definidas esas variables, no hay problema. Cierra sesion, continuamos en otra para la siguiente tarea
+```
+
+#### T-27 — Accessibility and responsive layout
+
+**Purpose:** check both views with Lighthouse, the keyboard and three widths, and fix the problems found.
+
+To Claude Code:
+
+```text
+Lee el traspaso de Fractal ("Retomar aquí") y empecemos T-27. Incluye en su PR lo pendiente de T-26 en PROMPTS.md. El env local ya lo actualice
+```
+
+Claude audited the app before proposing changes. It used the axe-core version already installed as a dependency of the linter, and a script that controls Chromium, with a simulated API. axe found no violations, so Claude checked that it could detect errors added on purpose. It detected the missing `alt`. The first contrast check was not valid, because the CSP had blocked the inline style; axe detected the second one. Reading the code and using the keyboard showed three problems that axe had not found: the contrast of a placeholder, the same title on every page, and the focus lost when submitting the document and on the last page.
+
+Claude compared (A) fixing them and running Lighthouse once, (B) also adding Lighthouse to CI and (C) only measuring. It recommended A. I approved the design with A, and the download of Lighthouse with `npx`, outside the repository:
+
+```text
+Sí, apruebo
+```
+
+**Outcome:** the three criteria are met in Chromium. Lighthouse gives 100 on both views, on mobile and desktop. The results, the fixes and the limits are in the [README](README.md#accessibility-and-responsive-layout-t-27). There are no new dependencies or changes to the API. I did not review the plan separately; Claude wrote it and then the code after I approved the design.
+
+Claude wrote the tests for the titles and the focus before the code, and 14 failed for the expected reasons: 7 new ones and 7 existing ones with changed assertions. They confirmed another problem that the design had listed as possible: "Reintentar" also lost the focus, in the list and in the detail. jsdom does not apply the CSS, so the contrast was measured in Chromium.
+
+Claude also made 17 deliberate changes in a copy outside the repository. The first run was not valid: one test already failed without changes, because the copy did not include `api/`, where that test reads the error codes. With the copy fixed and its 203 tests passing, the tests detected all 17.
+
+The first hover check was not valid either, because headless Chromium did not match `@media (hover: hover)`. With that fixed, the active buttons changed colour and the ones with `aria-disabled` did not. For the submit button, Claude set the attribute by hand. Claude had said that Lighthouse took about 19 MB plus its dependencies, whose size it had not measured. The npm cache ended up at 302 MB, in a temporary folder.
+
+Result: 7 more tests in the web, 220 in total, 98.89% branch coverage, with lint, types and build clean. The build still warns that the JavaScript file is larger than 500 kB: it went from 528.80 to 529.30 kB (162.47 kB with gzip). The API's tests were not repeated, because the API did not change. This task made no requests to Gemini or Railway. **Not checked:** a screen reader (including whether it announces the loading messages), a real phone, other browsers, the real API, Docker, the new version on Railway, and an independent code review.
+
 ## 3. Where I pushed back on the AI
 
 | Topic | What the AI proposed | What I decided and why |

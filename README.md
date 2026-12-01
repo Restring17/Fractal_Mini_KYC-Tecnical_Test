@@ -175,6 +175,44 @@ unseen, so a new adjustment would need new evaluation questions.
 The method is in [`api/spikes/threshold_calibration.py`](api/spikes/threshold_calibration.py). It
 needs my local samples, so the image results cannot be reproduced from the repository alone.
 
+## Accessibility and responsive layout (T-27)
+
+Measured on 2026-12-01 (AI-assisted, see [`PROMPTS.md`](PROMPTS.md)) with the production build in
+Chromium 158, a simulated API with made-up data and the same CSP as nginx, except that
+`connect-src` only allows the same origin.
+
+| Goal | Result |
+| :--- | :--- |
+| Lighthouse accessibility ≥ 90 on both views (RNF-07) | **100 on both, on mobile and desktop: met** |
+| Whole flow usable with the keyboard, including the drop zone (RNF-07) | **Met in Chromium** |
+| No horizontal scroll at 360, 768 and 1440 px (RNF-06) | **Met,** and also at 320 px |
+
+- **Lighthouse 13.6.0,** accessibility category only: one run per view and device, when the page
+  loads (the operator view, with attempts). It does not open the assistant or the detail.
+- **axe-core 4.14.1** covers the other states: 16 per width, with the validation errors, the
+  result, the service errors, the assistant, the attempt detail and the not-found page. It found
+  no violations at 320, 360, 768 and 1440 px. Before that, it detected a missing `alt` and a low
+  contrast added on purpose. At 320 and 360 px, it could not decide the contrast of a few texts
+  cut by the edge of the window. They passed after scrolling to them.
+- **Keyboard:** submitting the form, opening the file picker with Space and from "Elegir otra
+  foto", the assistant, the search, the status filter, "Quitar filtros", the pages, the detail and
+  "Reintentar".
+
+**The automated audits did not find these problems,** which are now fixed:
+
+| Problem | Fix |
+| :--- | :--- |
+| The placeholder of a field with an error had a contrast of 4.35:1 (the minimum is 4.5:1) | 6.93:1 |
+| Every page had the same title | Each view and the not-found page has its own |
+| The focus was lost when submitting the document and on the last page of the list | Those buttons, and the one for the previous page, use `aria-disabled`, so they keep the focus. Pressing them does nothing |
+| The focus was lost after "Reintentar", in the list and in the detail | It moves to the results or to the title of the detail |
+
+**Limits.** Automated audits find only part of the accessibility problems, so these results do not
+prove full WCAG 2.2 AA conformance. I have not tested it with a screen reader (including whether it
+announces the loading messages), a real phone, other browsers or the version on Railway. The audits
+are not part of CI, so they do not detect later regressions. The tests cover the titles and the
+focus, but not the contrast or the layout.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push

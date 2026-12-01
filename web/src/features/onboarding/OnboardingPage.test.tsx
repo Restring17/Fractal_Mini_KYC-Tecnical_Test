@@ -204,9 +204,29 @@ describe('while a submission is processed', () => {
     expect(await within(resultPanel()).findByRole('status')).toHaveTextContent(
       'Procesando tu documento…',
     )
-    expect(screen.getByRole('button', { name: 'Procesando…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Procesando…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(emailInput()).toHaveAttribute('readonly')
     expect(documentInput()).toBeDisabled()
+  })
+
+  it('keeps the focus on the button, and pressing it again sends nothing', async () => {
+    const requests = holdSubmissions()
+    const user = await submitValidForm()
+    const button = await screen.findByRole('button', { name: 'Procesando…' })
+    expect(button).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    await user.click(button)
+    await delay(50)
+
+    expect(requests).toHaveLength(1)
+    expect(button).toHaveFocus()
+    expect(within(resultPanel()).getByRole('status')).toBeInTheDocument()
+    expect(emailInput()).toBeValid()
+    expect(documentInput()).toHaveAttribute('aria-invalid', 'false')
   })
 
   it('ignores a dropped file', async () => {
@@ -226,7 +246,7 @@ describe('while a submission is processed', () => {
     await user.type(emailInput(), EMAIL)
     await user.upload(documentInput(), imageFile())
 
-    // Both events arrive before React can disable the button.
+    // Both events arrive before React can render the progress.
     const button = submitButton()
     fireEvent.click(button)
     fireEvent.click(button)
@@ -369,7 +389,7 @@ describe('result', () => {
 
     expect(await screen.findByText('otra.jpg')).toBeInTheDocument()
     expect(screen.queryByText('Verificado')).not.toBeInTheDocument()
-    expect(submitButton()).toBeEnabled()
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'false')
   })
 })
 
@@ -493,7 +513,7 @@ describe('error', () => {
       await submitValidForm()
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Revisa tu conexión.')
-      expect(submitButton()).toBeEnabled()
+      expect(submitButton()).toHaveAttribute('aria-disabled', 'false')
     })
   })
 })

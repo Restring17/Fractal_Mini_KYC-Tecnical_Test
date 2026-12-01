@@ -40,6 +40,12 @@ export function AttemptDetailDialog({ attemptId, onClose }: AttemptDetailDialogP
     titleRef.current?.focus()
   }, [currentId])
 
+  function retry() {
+    void attempt.refetch()
+    // The button that was pressed disappears.
+    titleRef.current?.focus()
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -76,7 +82,7 @@ export function AttemptDetailDialog({ attemptId, onClose }: AttemptDetailDialogP
           <LoadError
             title="No pudimos cargar el intento"
             error={attempt.error}
-            onRetry={() => void attempt.refetch()}
+            onRetry={retry}
           />
         )}
         {attempt.isSuccess && <Detail attempt={attempt.data} onSelect={setCurrentId} />}

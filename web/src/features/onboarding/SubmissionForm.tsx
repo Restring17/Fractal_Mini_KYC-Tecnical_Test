@@ -60,7 +60,7 @@ export function SubmissionForm({
           aria-required="true"
           aria-invalid={emailError !== undefined}
           aria-describedby={emailError ? 'email-error' : undefined}
-          className="h-12 w-full rounded-lg border border-slate-500 bg-white p-3 text-sm placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-brand read-only:bg-slate-50 aria-invalid:border-red-700 aria-invalid:bg-red-50"
+          className="h-12 w-full rounded-lg border border-slate-500 bg-white p-3 text-sm placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-brand read-only:bg-slate-50 aria-invalid:border-red-700 aria-invalid:bg-red-50 aria-invalid:placeholder:text-slate-600"
         />
         {emailError && <FieldError id="email-error" message={emailError} />}
       </div>
@@ -90,7 +90,8 @@ export function SubmissionForm({
         </ul>
       </div>
 
-      <Button type="submit" disabled={isPending} className="w-full">
+      {/* Not `disabled`: the button would lose the focus when it is pressed. */}
+      <Button type="submit" aria-disabled={isPending} className="w-full">
         {isPending && <LoaderCircle size={16} className="motion-safe:animate-spin" />}
         {isPending ? 'Procesando…' : 'Procesar documento'}
       </Button>

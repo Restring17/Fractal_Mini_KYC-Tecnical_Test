@@ -145,6 +145,22 @@ describe('list', () => {
 
     expect(await findTable()).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resultados' })).toHaveFocus()
+  })
+
+  it('keeps the focus in the results when trying again also fails', async () => {
+    const { handler, queries } = listHandler(() => problem(500, 'internal_error'))
+    server.use(handler)
+    const { user } = await renderPage()
+    ;(await screen.findByRole('button', { name: 'Reintentar' })).focus()
+
+    await user.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(queries).toHaveLength(4)
+    })
+
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resultados' })).toHaveFocus()
   })
 
   it('asks again when the view is opened again', async () => {
@@ -338,7 +354,7 @@ describe('pagination', () => {
 
     expect(await screen.findByText('1–20 de 46 intentos')).toBeInTheDocument()
     expect(screen.getByText('Página 1 de 3')).toBeInTheDocument()
-    expect(previousButton()).toBeDisabled()
+    expect(previousButton()).toHaveAttribute('aria-disabled', 'true')
 
     await user.click(nextButton())
     expect(await screen.findByText('21–40 de 46 intentos')).toBeInTheDocument()
@@ -347,11 +363,40 @@ describe('pagination', () => {
     await user.click(nextButton())
     expect(await screen.findByText('41–46 de 46 intentos')).toBeInTheDocument()
     expect(screen.getByText('Página 3 de 3')).toBeInTheDocument()
-    expect(nextButton()).toBeDisabled()
+    expect(nextButton()).toHaveAttribute('aria-disabled', 'true')
 
     await user.click(previousButton())
     expect(await screen.findByText('21–40 de 46 intentos')).toBeInTheDocument()
     expect(queries.map(({ page }) => page)).toEqual(['1', '2', '3', '2'])
+  })
+
+  it('keeps the focus on the button at both ends, where it does nothing', async () => {
+    const queries = respondWithPages()
+    const { user } = await renderPage()
+    await findTable()
+
+    nextButton().focus()
+    await user.keyboard('{Enter}')
+    await screen.findByText('21–40 de 46 intentos')
+    await user.keyboard('{Enter}')
+    await screen.findByText('41–46 de 46 intentos')
+    expect(nextButton()).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(nextButton()).toHaveFocus()
+    expect(screen.getByText('Página 3 de 3')).toBeInTheDocument()
+
+    previousButton().focus()
+    await user.keyboard('{Enter}')
+    await screen.findByText('21–40 de 46 intentos')
+    await user.keyboard('{Enter}')
+    await screen.findByText('1–20 de 46 intentos')
+    expect(previousButton()).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await delay(50)
+
+    expect(previousButton()).toHaveFocus()
+    expect(screen.getByText('Página 1 de 3')).toBeInTheDocument()
+    expect(queries.map(({ page }) => page)).toEqual(['1', '2', '3', '2', '1'])
   })
 
   it('has one page for exactly 20 attempts', async () => {
@@ -359,7 +404,7 @@ describe('pagination', () => {
     await renderPage()
 
     expect(await screen.findByText('Página 1 de 1')).toBeInTheDocument()
-    expect(nextButton()).toBeDisabled()
+    expect(nextButton()).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('counts one attempt in the singular', async () => {

@@ -205,6 +205,7 @@ describe('detail', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
 
     expect(await within(dialog()).findByText('Motivo')).toBeInTheDocument()
+    expect(within(dialog()).getByRole('heading', { name: 'Detalle del intento' })).toHaveFocus()
   })
 
   it('closes with the button, and nothing stays in the cache', async () => {
